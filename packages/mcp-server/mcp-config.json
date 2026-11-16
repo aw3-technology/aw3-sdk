@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "aw3": {
+      "command": "node",
+      "args": ["packages/mcp-server/dist/index.js"],
+      "env": {
+        "AW3_TOKEN": "<your-api-token>",
+        "AW3_BASE_URL": "https://app.aw3.host/api"
+      }
+    }
+  }
+}

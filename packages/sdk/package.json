@@ -1,0 +1,53 @@
+{
+  "name": "@aw3/sdk",
+  "version": "1.0.0",
+  "description": "TypeScript SDK for the AW3 multi-cloud deployment control plane",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "^5.3.0"
+  },
+  "homepage": "https://aw3.host/docs",
+  "author": "AW3 Technology, Inc. <contact@aw3.tech>",
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "aw3",
+    "multi-cloud",
+    "deployment",
+    "vercel",
+    "railway",
+    "cloudflare",
+    "aws",
+    "sdk"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aw3-technology/aw3-sdk.git",
+    "directory": "packages/sdk"
+  },
+  "bugs": {
+    "url": "https://github.com/aw3-technology/aw3-sdk/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

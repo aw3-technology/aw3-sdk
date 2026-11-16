@@ -1,0 +1,29 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
+  "name": "io.github.aw3-technology/aw3",
+  "title": "AW3 Host",
+  "description": "Deploy, roll back, shift traffic and track cost across Vercel, Railway, Cloudflare, AWS and 13 more platforms.",
+  "websiteUrl": "https://aw3.host",
+  "version": "2.0.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@aw3/mcp-server",
+      "version": "2.0.0",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        {
+          "name": "AW3_TOKEN",
+          "description": "API token from Settings → API Tokens in the AW3 Host dashboard",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "AW3_BASE_URL",
+          "description": "API base URL; defaults to https://app.aw3.host/api",
+          "isRequired": false
+        }
+      ]
+    }
+  ]
+}

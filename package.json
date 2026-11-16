@@ -1,0 +1,13 @@
+{
+  "name": "aw3-sdk-monorepo",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "pnpm -r --filter @aw3/sdk build && pnpm -r --filter @aw3/cli --filter @aw3/mcp-server build"
+  },
+  "packageManager": "pnpm@8.15.0",
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "@types/node": "^22.0.0"
+  }
+}
