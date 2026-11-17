@@ -6,6 +6,7 @@ Client tooling for [AW3 Host](https://aw3.host), the multi-cloud deployment cont
 |---|---|
 | [`@aw3/sdk`](packages/sdk) | TypeScript SDK for the AW3 REST API (`https://app.aw3.host/api`) |
 | [`@aw3/cli`](packages/cli) | `aw3` command line: deploy, roll back, shift traffic, read logs and costs |
+| [`aw3-sdk` (Python)](packages/sdk-python) | Python client: `pip install aw3-sdk` |
 | [`@aw3/mcp-server`](packages/mcp-server) | MCP server so Claude, Cursor and other agents can deploy and operate across all 17 clouds |
 
 ## MCP quick start
