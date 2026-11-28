@@ -14,7 +14,7 @@ const POLL_INTERVAL_MS = 2_000;
  * Stream live deployment logs using the SSE endpoint.
  * Falls back to polling getLogs if the SSE stream is unavailable.
  *
- * @param baseUrl     - API base URL (e.g. https://api.aw3.io)
+ * @param baseUrl     - API base URL (e.g. https://app.aw3.host/api)
  * @param token       - Bearer token for Authorization header
  * @param deploymentId - The deployment to stream logs for
  * @param getLogs     - Polling fallback: fetch stored build log

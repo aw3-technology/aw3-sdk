@@ -69,7 +69,7 @@ export function registerManifest(program: Command): void {
             console.error(c.error('✗') + '  No aw3.yaml found in current directory.');
             console.error('');
             console.error('  Create one with: ' + c.bold('aw3 manifest init'));
-            console.error('  Or see the schema at: https://aw3.app/docs/manifest');
+            console.error('  Or see the schema at: https://aw3.host/docs');
             process.exit(1);
           }
           manifest = m;
@@ -201,7 +201,7 @@ export function registerManifest(program: Command): void {
       console.log('    ' + c.bold('aw3 manifest --dry-run') + '     (preview)');
       console.log('    ' + c.bold('aw3 manifest') + '               (deploy)');
       console.log('');
-      console.log(c.dim('Schema docs: https://aw3.app/docs/manifest'));
+      console.log(c.dim('Schema docs: https://aw3.host/docs'));
     });
 }
 

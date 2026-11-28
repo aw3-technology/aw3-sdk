@@ -1,6 +1,6 @@
 # @aw3/cli — AW3 Command-Line Interface
 
-The official CLI for the [AW3](https://aw3.app) multi-cloud deployment control plane. Deploy services, manage traffic, rotate secrets, analyze costs, and interact with 31 cloud providers — all from your terminal.
+The official CLI for the [AW3 Host](https://aw3.host) multi-cloud deployment control plane. Deploy services, manage traffic, rotate secrets and analyze costs across 17 platforms from your terminal.
 
 ## Installation
 
@@ -9,6 +9,8 @@ npm install -g @aw3/cli
 # or
 pnpm add -g @aw3/cli
 ```
+
+> `@aw3/cli` is not on npm yet. Until it is, build it from this repo (`pnpm install && pnpm build`, then `node packages/cli/dist/index.js`), or use the [hosted MCP server](https://aw3.host/mcp) or the [REST API](https://aw3.host/api).
 
 Verify the installation:
 
@@ -58,7 +60,7 @@ The config file is created at mode `0600` (user-only read/write). Example:
 ```json
 {
   "token": "aw3_aabbccdd...",
-  "baseUrl": "https://api.aw3.app"
+  "baseUrl": "https://app.aw3.host/api"
 }
 ```
 
@@ -66,7 +68,7 @@ For CI/CD, set environment variables instead of using the config file:
 
 ```bash
 export AW3_TOKEN=aw3_aabbccdd...
-export AW3_URL=https://api.aw3.app
+export AW3_URL=https://app.aw3.host/api
 ```
 
 ---
@@ -128,7 +130,7 @@ Authenticate with AW3 and save credentials to `~/.aw3/config.json`.
 aw3 login [options]
 
 Options:
-  --url <url>     API base URL (default: https://api.aw3.app)
+  --url <url>     API base URL (default: https://app.aw3.host/api)
   --token <token> API token (skips interactive prompt)
 ```
 
@@ -136,7 +138,7 @@ Options:
 
 ```bash
 $ aw3 login
-? API URL: https://api.aw3.app
+? API URL: https://app.aw3.host/api
 ? API Token: aw3_••••••••
 ✔ Authenticated. Config saved to ~/.aw3/config.json
 ```
@@ -1600,7 +1602,7 @@ jobs:
       - name: Deploy to production
         env:
           AW3_TOKEN: ${{ secrets.AW3_TOKEN }}
-          AW3_URL: https://api.aw3.app
+          AW3_URL: https://app.aw3.host/api
         run: |
           npm install -g @aw3/cli
           aw3 deploy --service ${{ vars.SERVICE_ID }} \
@@ -1682,7 +1684,7 @@ aw3 drift list --json | jq '[.data[] | select(.drifted == true)] | length'
 | Variable | Description |
 |----------|-------------|
 | `AW3_TOKEN` | API authentication token |
-| `AW3_URL` | API base URL (default: `https://api.aw3.app`) |
+| `AW3_URL` | API base URL (default: `https://app.aw3.host/api`) |
 
 ---
 

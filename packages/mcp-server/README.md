@@ -18,86 +18,72 @@ MCP is Anthropic's open standard for connecting AI models to external tools and 
 
 ## Installation
 
-```bash
-npm install -g @aw3/mcp-server
-# or run directly via npx (no install needed):
-npx @aw3/mcp-server
-```
+### Hosted (recommended)
 
-### Generate an API token
+Nothing to install. The server runs at `https://app.aw3.host/api/mcp` over Streamable HTTP and serves the same tools as this package. Create an API token at [app.aw3.host/api-tokens](https://app.aw3.host/api-tokens) (or `aw3 tokens create --name "mcp-claude" --expires 365d`); the token's organization, role and scopes apply to every tool call, so a viewer token gives a read-only agent.
+
+**Claude Code**
 
 ```bash
-aw3 login
-aw3 tokens create --name "mcp-claude" --expires 365d
+claude mcp add --transport http aw3 https://app.aw3.host/api/mcp \
+  --header "Authorization: Bearer $AW3_TOKEN"
 ```
 
-Or create a token in the AW3 dashboard under **Settings → API Tokens**.
+**Cursor** (`~/.cursor/mcp.json`)
+
+```json
+{
+  "mcpServers": {
+    "aw3": {
+      "url": "https://app.aw3.host/api/mcp",
+      "headers": { "Authorization": "Bearer aw3_your_token" }
+    }
+  }
+}
+```
+
+**VS Code** (`.vscode/mcp.json`)
+
+```json
+{
+  "servers": {
+    "aw3": {
+      "type": "http",
+      "url": "https://app.aw3.host/api/mcp",
+      "headers": { "Authorization": "Bearer ${input:aw3-token}" }
+    }
+  },
+  "inputs": [{ "id": "aw3-token", "type": "promptString", "description": "AW3 API token", "password": true }]
+}
+```
+
+**Claude Desktop and other stdio-only clients** — bridge to the hosted endpoint with [mcp-remote](https://www.npmjs.com/package/mcp-remote):
+
+```json
+{
+  "mcpServers": {
+    "aw3": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://app.aw3.host/api/mcp", "--header", "Authorization:${AUTH_HEADER}"],
+      "env": { "AUTH_HEADER": "Bearer aw3_your_token_here" }
+    }
+  }
+}
+```
+
+### Local (stdio, from source)
+
+`@aw3/mcp-server` is not on npm yet. To run it locally:
+
+```bash
+git clone https://github.com/aw3-technology/aw3-sdk && cd aw3-sdk
+pnpm install && pnpm build
+claude mcp add aw3 -- env AW3_TOKEN=aw3_your_token node "$PWD/packages/mcp-server/dist/index.js"
+```
 
 ---
 
 ## Configuration
-
-### Claude Desktop
-
-Edit `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or `%APPDATA%\Claude\claude_desktop_config.json` (Windows):
-
-```json
-{
-  "mcpServers": {
-    "aw3": {
-      "command": "npx",
-      "args": ["-y", "@aw3/mcp-server"],
-      "env": {
-        "AW3_TOKEN": "aw3_your_token_here",
-        "AW3_BASE_URL": "https://app.aw3.host/api"
-      }
-    }
-  }
-}
-```
-
-Restart Claude Desktop. You should see a hammer (🔨) icon in the chat input confirming MCP tools are active.
-
-### Claude Code (CLI)
-
-Add the server to your project or global config:
-
-```bash
-# Project-level (saves to .claude/settings.json)
-claude mcp add aw3 -- env AW3_TOKEN=aw3_your_token npx -y @aw3/mcp-server
-
-# Or edit ~/.claude/settings.json directly:
-```
-
-```json
-{
-  "mcpServers": {
-    "aw3": {
-      "command": "npx",
-      "args": ["-y", "@aw3/mcp-server"],
-      "env": {
-        "AW3_TOKEN": "aw3_your_token_here"
-      }
-    }
-  }
-}
-```
-
-### Cursor
-
-Open **Settings → Cursor Settings → MCP** and add:
-
-```json
-{
-  "aw3": {
-    "command": "npx",
-    "args": ["-y", "@aw3/mcp-server"],
-    "env": {
-      "AW3_TOKEN": "aw3_your_token_here"
-    }
-  }
-}
-```
 
 ### Self-hosted AW3
 

@@ -11,13 +11,14 @@ Client tooling for [AW3 Host](https://aw3.host), the multi-cloud deployment cont
 
 ## MCP quick start
 
-Create an API token in the AW3 Host dashboard (Settings → API Tokens), then:
+The server is hosted at `https://app.aw3.host/api/mcp` (Streamable HTTP). Create an API token at [app.aw3.host/api-tokens](https://app.aw3.host/api-tokens), then:
 
 ```bash
-claude mcp add aw3 -- env AW3_TOKEN=aw3_your_token npx -y @aw3/mcp-server
+claude mcp add --transport http aw3 https://app.aw3.host/api/mcp \
+  --header "Authorization: Bearer $AW3_TOKEN"
 ```
 
-See [packages/mcp-server](packages/mcp-server) for Cursor, Claude Desktop and other clients.
+Setup for Cursor, VS Code and stdio-only clients: [aw3.host/mcp](https://aw3.host/mcp) and [packages/mcp-server](packages/mcp-server).
 
 ## Develop
 

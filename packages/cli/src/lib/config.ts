@@ -39,6 +39,9 @@ export function writeConfig(config: Partial<AW3Config>): void {
   fs.chmodSync(CONFIG_FILE, 0o600);
 }
 
+/** The hosted AW3 Host API; override with --url, AW3_URL or `aw3 login` for self-hosted. */
+export const DEFAULT_BASE_URL = 'https://app.aw3.host/api';
+
 /**
  * Resolve the final config from (in priority order):
  *  1. CLI flags (passed as overrides)
@@ -54,18 +57,13 @@ export function resolveConfig(overrides: Partial<AW3Config> = {}): AW3Config {
   const baseUrl =
     overrides.baseUrl ??
     process.env['AW3_URL'] ??
-    file.baseUrl;
+    file.baseUrl ??
+    DEFAULT_BASE_URL;
 
   const token =
     overrides.token ??
     process.env['AW3_TOKEN'] ??
     file.token;
-
-  if (!baseUrl) {
-    throw new Error(
-      'No API URL configured. Run `aw3 login` or set the AW3_URL environment variable.',
-    );
-  }
 
   if (!token) {
     throw new Error(

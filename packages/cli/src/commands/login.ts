@@ -1,6 +1,6 @@
 import type { Command } from 'commander';
 import { input, password, confirm } from '@inquirer/prompts';
-import { writeConfig } from '../lib/config.js';
+import { writeConfig, DEFAULT_BASE_URL } from '../lib/config.js';
 import { spin, c } from '../lib/ui.js';
 import fs from 'fs';
 import os from 'os';
@@ -23,14 +23,14 @@ export function registerLogin(program: Command): void {
       if (!baseUrl) {
         baseUrl = await input({
           message: 'API URL:',
-          default: 'https://api.aw3.io',
+          default: DEFAULT_BASE_URL,
           validate: (v) => {
             try {
               const p = new URL(v);
               if (p.protocol !== 'http:' && p.protocol !== 'https:') return 'Must be http or https';
               return true;
             } catch {
-              return 'Enter a valid URL (e.g. https://api.aw3.io)';
+              return 'Enter a valid URL (e.g. https://app.aw3.host/api)';
             }
           },
         });
