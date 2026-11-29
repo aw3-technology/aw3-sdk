@@ -1,4 +1,5 @@
 import { Command } from 'commander';
+import { confirm } from '@inquirer/prompts';
 import { rawRequest } from '../lib/client.js';
 import { spin, c, printTable, fmtDate, bail, jsonOut } from '../lib/ui.js';
 import type { AW3Config } from '../lib/config.js';
@@ -71,6 +72,10 @@ export function registerTokens(program: Command): void {
       token?: string; url?: string; json?: boolean;
     }) => {
       const scopes = opts.scopes.split(',').map(s => s.trim()).filter(Boolean);
+      const expiresInDays = opts.expires ? Number(opts.expires) : undefined;
+      if (expiresInDays !== undefined && (!Number.isInteger(expiresInDays) || expiresInDays < 1 || expiresInDays > 365)) {
+        bail('--expires must be a whole number of days between 1 and 365');
+      }
       for (const s of scopes) {
         if (!ALL_SCOPES.includes(s)) bail(`Unknown scope "${s}". Valid scopes:\n  ${ALL_SCOPES.join('\n  ')}`);
       }
@@ -84,7 +89,7 @@ export function registerTokens(program: Command): void {
         const result = await rawRequest<any>('POST', '/api-tokens', overrides, {
           name:          opts.name,
           scopes,
-          expiresInDays: opts.expires ? parseInt(opts.expires, 10) : undefined,
+          expiresInDays,
         });
         if (opts.json) jsonOut(result);
         s?.succeed(c.success('API token created'));
@@ -109,13 +114,18 @@ export function registerTokens(program: Command): void {
   cmd
     .command('revoke <id>')
     .description('Revoke an API token')
-    .option('--yes, -y',      'Skip confirmation')
+    .option('-y, --yes',      'Skip confirmation')
     .option('--token <token>', 'API token (overrides config/env)')
     .option('--url <url>',    'API base URL (overrides config/env)')
     .action(async (id: string, opts: { yes?: boolean; token?: string; url?: string }) => {
       const overrides: Partial<AW3Config> = {};
       if (opts.token) overrides.token = opts.token;
       if (opts.url)   overrides.baseUrl = opts.url;
+
+      if (!opts.yes) {
+        const ok = await confirm({ message: `Revoke API token ${c.bold(id)}? Anything using it stops working.`, default: false });
+        if (!ok) { console.log(c.dim('Aborted.')); return; }
+      }
 
       const s = spin(`Revoking token ${c.id(id.slice(0, 8))}…`);
       try {

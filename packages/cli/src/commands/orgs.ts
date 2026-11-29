@@ -26,7 +26,7 @@ export function registerOrgs(program: Command): void {
 
       try {
         const result = await client.services.listOrgs({ limit });
-        const orgs   = Array.isArray(result) ? result : result.data ?? [];
+        const orgs   = result.data ?? [];
 
         if (opts.json) jsonOut(orgs);
 

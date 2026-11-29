@@ -1,27 +1,36 @@
 import { Command } from 'commander';
+import { getDeploymentIds, type AW3Client, type TrafficStatus } from '@aw3/sdk';
 import { buildClient } from '../lib/client.js';
-import { spin, c, printTable, statusColor, bail, jsonOut } from '../lib/ui.js';
+import { spin, c, printTable, bail, jsonOut } from '../lib/ui.js';
 
-function printTrafficStatus(ts: Awaited<ReturnType<ReturnType<typeof buildClient>['traffic']['getStatus']>>): void {
+function printTrafficStatus(ts: TrafficStatus): void {
   console.log();
   console.log('  ' + c.dim('Service:  ') + c.bold(ts.serviceId));
-  console.log('  ' + c.dim('Strategy: ') + ts.strategy);
-  if (ts.canaryPercent != null) {
-    console.log('  ' + c.dim('Canary:   ') + `${ts.canaryPercent}%`);
-  }
   console.log();
 
   printTable(
-    ['TARGET', 'PROVIDER', 'REGION', 'WEIGHT', 'ACTIVE'],
+    ['TARGET', 'PROVIDER ACCOUNT', 'REGION', 'WEIGHT', 'ACTIVE'],
     ts.weights.map(w => [
-      c.id(w.targetId.slice(0, 8)),
-      c.bold(w.provider),
-      w.region,
+      c.id(w.targetId),
+      c.dim((w.providerAccountId ?? w.provider ?? '—').slice(0, 8)),
+      w.region ?? c.dim('—'),
       `${w.weight}%`,
-      w.isActive ? c.success('yes') : c.dim('no'),
+      w.isActive === false ? c.dim('no') : c.success('yes'),
     ]),
   );
   console.log();
+}
+
+/** Mutating traffic routes don't return the full picture — re-read it for display. */
+async function printCurrent(client: AW3Client, serviceId: string): Promise<void> {
+  try { printTrafficStatus(await client.traffic.getStatus(serviceId)); }
+  catch { /* display only */ }
+}
+
+function printStartedDeployments(result: unknown): void {
+  const ids = getDeploymentIds(result);
+  if (ids.length === 0) console.log('  ' + c.warn('No deployment was started — check the target and its provider account.'));
+  for (const id of ids) console.log('  ' + c.dim('Deployment ID: ') + c.id(id));
 }
 
 export function registerTraffic(program: Command): void {
@@ -88,10 +97,10 @@ export function registerTraffic(program: Command): void {
 
       const s = opts.json ? null : spin('Updating weights…');
       try {
-        const ts = await client.traffic.setWeights(opts.service, weights);
-        if (opts.json) jsonOut(ts);
+        const res = await client.traffic.setWeights(opts.service, weights);
+        if (opts.json) jsonOut(res);
         s?.succeed(c.success('Weights updated'));
-        printTrafficStatus(ts);
+        await printCurrent(client, opts.service);
       } catch (err) {
         s?.fail(c.error('Failed'));
         bail((err as Error).message);
@@ -134,9 +143,8 @@ export function registerTraffic(program: Command): void {
         if (opts.json) jsonOut(result);
         s?.succeed(c.success('Blue/green deployment started'));
         console.log();
-        console.log('  ' + c.dim('Deployment ID: ') + c.id(result.deployment.id));
-        console.log('  ' + c.dim('Status:        ') + statusColor(result.deployment.status));
-        console.log(c.dim('\n  Use `aw3 traffic promote --service <id>` to shift traffic to green.\n'));
+        printStartedDeployments(result.deployment);
+        console.log(c.dim(`\n  Use \`aw3 traffic promote --service ${opts.service} --green ${opts.green}\` to shift traffic to green.\n`));
       } catch (err) {
         s?.fail(c.error('Failed'));
         bail((err as Error).message);
@@ -149,20 +157,21 @@ export function registerTraffic(program: Command): void {
     .command('promote')
     .description('Promote green target to 100% traffic (blue/green)')
     .requiredOption('--service <id>', 'Service ID')
+    .requiredOption('--green <id>',   'Green target ID to promote')
     .option('--token <token>',  'API token (overrides config/env)')
     .option('--url <url>',      'API base URL (overrides config/env)')
     .option('--json',           'Output raw JSON')
-    .action(async (opts: { service: string; token?: string; url?: string; json?: boolean }) => {
+    .action(async (opts: { service: string; green: string; token?: string; url?: string; json?: boolean }) => {
       let client: ReturnType<typeof buildClient>;
       try { client = buildClient({ token: opts.token, baseUrl: opts.url }); }
       catch (err) { bail((err as Error).message); }
 
       const s = opts.json ? null : spin('Promoting green to 100%…');
       try {
-        const ts = await client.traffic.promoteBlueGreen(opts.service);
-        if (opts.json) jsonOut(ts);
+        const res = await client.traffic.promoteBlueGreen(opts.service, opts.green);
+        if (opts.json) jsonOut(res);
         s?.succeed(c.success('Green target promoted'));
-        printTrafficStatus(ts);
+        await printCurrent(client, opts.service);
       } catch (err) {
         s?.fail(c.error('Failed'));
         bail((err as Error).message);
@@ -177,7 +186,7 @@ export function registerTraffic(program: Command): void {
     .requiredOption('--service <id>',  'Service ID')
     .requiredOption('--canary <id>',   'Canary target ID')
     .requiredOption('--stable <id>',   'Stable target ID')
-    .option('--weight <pct>',          'Initial canary traffic %', '5')
+    .option('--weight <pct>',          'Initial canary traffic % (1–50)', '5')
     .option('--commit <sha>',          'Commit SHA')
     .option('--message <msg>',         'Commit message')
     .option('--token <token>',         'API token (overrides config/env)')
@@ -195,8 +204,8 @@ export function registerTraffic(program: Command): void {
       json?: boolean;
     }) => {
       const initialWeight = parseInt(opts.weight, 10);
-      if (isNaN(initialWeight) || initialWeight < 1 || initialWeight > 100) {
-        bail(`--weight must be 1–100 (got "${opts.weight}")`);
+      if (isNaN(initialWeight) || initialWeight < 1 || initialWeight > 50) {
+        bail(`--weight must be 1–50 (got "${opts.weight}")`);
       }
 
       let client: ReturnType<typeof buildClient>;
@@ -214,10 +223,10 @@ export function registerTraffic(program: Command): void {
           commitMessage:  opts.message,
         });
         if (opts.json) jsonOut(result);
-        s?.succeed(c.success(`Canary at ${opts.weight}% traffic`));
+        s?.succeed(c.success(`Canary at ${result.currentWeight ?? initialWeight}% traffic`));
         console.log();
-        console.log('  ' + c.dim('Deployment ID: ') + c.id(result.deployment.id));
-        console.log(c.dim(`\n  Use \`aw3 traffic canary-advance --service ${opts.service}\` to ramp up.\n`));
+        printStartedDeployments(result.deployment);
+        console.log(c.dim(`\n  Use \`aw3 traffic canary-advance --service ${opts.service} --canary ${opts.canary} --stable ${opts.stable}\` to ramp up.\n`));
       } catch (err) {
         s?.fail(c.error('Failed'));
         bail((err as Error).message);
@@ -230,20 +239,22 @@ export function registerTraffic(program: Command): void {
     .command('canary-advance')
     .description('Advance canary to next ramp step (1 → 5 → 10 → 25 → 50 → 100%)')
     .requiredOption('--service <id>', 'Service ID')
+    .requiredOption('--canary <id>',  'Canary target ID')
+    .requiredOption('--stable <id>',  'Stable target ID')
     .option('--token <token>',  'API token (overrides config/env)')
     .option('--url <url>',      'API base URL (overrides config/env)')
     .option('--json',           'Output raw JSON')
-    .action(async (opts: { service: string; token?: string; url?: string; json?: boolean }) => {
+    .action(async (opts: { service: string; canary: string; stable: string; token?: string; url?: string; json?: boolean }) => {
       let client: ReturnType<typeof buildClient>;
       try { client = buildClient({ token: opts.token, baseUrl: opts.url }); }
       catch (err) { bail((err as Error).message); }
 
       const s = opts.json ? null : spin('Advancing canary…');
       try {
-        const ts = await client.traffic.advanceCanary(opts.service);
-        if (opts.json) jsonOut(ts);
-        s?.succeed(c.success(`Canary advanced to ${ts.canaryPercent ?? '?'}%`));
-        printTrafficStatus(ts);
+        const res = await client.traffic.advanceCanary(opts.service, { canaryTargetId: opts.canary, stableTargetId: opts.stable });
+        if (opts.json) jsonOut(res);
+        s?.succeed(c.success(`Canary advanced ${res.previousWeight ?? '?'}% → ${res.currentWeight ?? '?'}%${res.fullyRamped ? ' (fully ramped)' : ''}`));
+        await printCurrent(client, opts.service);
       } catch (err) {
         s?.fail(c.error('Failed'));
         bail((err as Error).message);
@@ -256,20 +267,22 @@ export function registerTraffic(program: Command): void {
     .command('canary-rollback')
     .description('Roll back canary (canary → 0%, stable → 100%)')
     .requiredOption('--service <id>', 'Service ID')
+    .requiredOption('--canary <id>',  'Canary target ID')
+    .requiredOption('--stable <id>',  'Stable target ID')
     .option('--token <token>',  'API token (overrides config/env)')
     .option('--url <url>',      'API base URL (overrides config/env)')
     .option('--json',           'Output raw JSON')
-    .action(async (opts: { service: string; token?: string; url?: string; json?: boolean }) => {
+    .action(async (opts: { service: string; canary: string; stable: string; token?: string; url?: string; json?: boolean }) => {
       let client: ReturnType<typeof buildClient>;
       try { client = buildClient({ token: opts.token, baseUrl: opts.url }); }
       catch (err) { bail((err as Error).message); }
 
       const s = opts.json ? null : spin('Rolling back canary…');
       try {
-        const ts = await client.traffic.rollbackCanary(opts.service);
-        if (opts.json) jsonOut(ts);
+        const res = await client.traffic.rollbackCanary(opts.service, { canaryTargetId: opts.canary, stableTargetId: opts.stable });
+        if (opts.json) jsonOut(res);
         s?.succeed(c.success('Canary rolled back — stable at 100%'));
-        printTrafficStatus(ts);
+        await printCurrent(client, opts.service);
       } catch (err) {
         s?.fail(c.error('Failed'));
         bail((err as Error).message);

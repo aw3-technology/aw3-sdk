@@ -28,7 +28,7 @@ export function registerProviders(program: Command): void {
 
       try {
         const result    = await client.providers.list({ limit });
-        const providers = Array.isArray(result) ? result : result.data ?? [];
+        const providers = result.data ?? [];
 
         if (opts.json) jsonOut(providers);
 
@@ -77,7 +77,7 @@ export function registerProviders(program: Command): void {
         console.log('  ' + c.dim('Provider: ') + c.bold(p.provider));
         console.log('  ' + c.dim('Name:     ') + p.displayName);
         console.log('  ' + c.dim('Status:   ') + statusColor(p.status));
-        if (p.scopes?.length) {
+        if (Array.isArray(p.scopes) && p.scopes.length) {
           console.log('  ' + c.dim('Scopes:   ') + p.scopes.join(', '));
         }
         if (p.tags && Object.keys(p.tags).length) {
@@ -199,7 +199,7 @@ export function registerProviders(program: Command): void {
 
           if (opts.json) jsonOut(result);
 
-          const ok = result.status === 'active' || result.status === 'healthy';
+          const ok = result.healthy ?? (result.status === 'active' || result.status === 'healthy');
           ok ? s?.succeed(c.success(`Status: ${result.status}`))
              : s?.fail(c.error(`Status: ${result.status}`));
 
@@ -212,15 +212,17 @@ export function registerProviders(program: Command): void {
 
           if (opts.json) jsonOut(providers);
 
-          s?.succeed(c.success(`${providers.length} provider(s) checked`));
+          s?.succeed(c.success(`${providers.length} provider(s) — stored status; pass --provider <id> to run a live check`));
           console.log();
 
           printTable(
-            ['PROVIDER ID', 'STATUS', 'CHECKED AT'],
+            ['PROVIDER ID', 'PROVIDER', 'STATUS', 'LAST VERIFIED', 'WARNING'],
             providers.map(p => [
               c.id(p.providerId.slice(0, 8)),
+              c.bold(p.provider),
               statusColor(p.status),
               fmtDate(p.checkedAt),
+              p.healthWarning ? c.warn(p.healthWarning) : c.dim('—'),
             ]),
           );
           console.log();

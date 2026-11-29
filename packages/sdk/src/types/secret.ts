@@ -2,15 +2,19 @@ export interface Secret {
   id: string;
   environmentId: string;
   key: string;
-  /** Value is never returned by the API — present only on create response */
+  /** Always redacted ('***') by the API. */
   value?: string;
+  description?: string | null;
   syncedProviders?: string[];
-  lastRotatedAt?: string;
+  lastRotatedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface CreateSecretOptions {
+  /** Uppercase letters, digits and underscores; must not start with a digit. */
   key: string;
   value: string;
+  description?: string;
+  rotationIntervalDays?: number;
 }

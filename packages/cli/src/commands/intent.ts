@@ -1,16 +1,10 @@
 import type { Command } from 'commander';
+import { confirm } from '@inquirer/prompts';
+import { getDeploymentIds } from '@aw3/sdk';
 import type { AW3Config } from '../lib/config.js';
 import { buildClient } from '../lib/client.js';
-import { spin, c, statusColor, fmtDate, bail, jsonOut } from '../lib/ui.js';
-
-const TERMINAL = new Set(['RUNNING', 'FAILED', 'CANCELLED', 'ROLLED_BACK', 'COMPLETED', 'SUCCESS']);
-const POLL_MS = 2_000;
-const MAX_POLL_MS = 30 * 60 * 1_000;
-const MAX_CONSECUTIVE_ERRORS = 10;
-
-function sleep(ms: number): Promise<void> {
-  return new Promise(r => setTimeout(r, ms));
-}
+import { spin, c, statusColor, bail, jsonOut } from '../lib/ui.js';
+import { waitForDeployments, printDeployment, isFailedStatus } from '../lib/deployments.js';
 
 export function registerIntent(program: Command): void {
   program
@@ -18,11 +12,15 @@ export function registerIntent(program: Command): void {
     .description('Deploy using a natural language intent (AI-powered)')
     .requiredOption('--service <id>', 'Service ID to deploy')
     .argument('<intent>', 'Deployment instruction, e.g. "deploy to cheapest US region"')
+    .option('--dry-run',       'Show the AI plan without deploying')
+    .option('--yes',           'Execute the plan without a confirmation prompt')
     .option('--token <token>', 'API token (overrides config/env)')
     .option('--url <url>',     'API base URL (overrides config/env)')
-    .option('--json',          'Output raw JSON')
+    .option('--json',          'Output raw JSON (prints the plan unless --yes is given)')
     .action(async (intent: string, opts: {
       service: string;
+      dryRun?: boolean;
+      yes?: boolean;
       token?: string;
       url?: string;
       json?: boolean;
@@ -46,65 +44,47 @@ export function registerIntent(program: Command): void {
         console.log();
       }
 
-      const s = opts.json ? null : spin('Resolving intent with AI…');
+      const s = opts.json || opts.yes ? null : spin('Resolving intent with AI…');
 
       try {
-        const result = await client.deployments.deployWithIntent(opts.service, intent);
-        const deploymentId = result.deployment.id;
-
-        s && (s.text = `Deployment ${c.id(deploymentId.slice(0, 8))} started — waiting…`);
-
-        let deployment = result.deployment;
-        const deadline = Date.now() + MAX_POLL_MS;
-        let consecutiveErrors = 0;
-
-        while (!TERMINAL.has(deployment.status.toUpperCase())) {
-          if (Date.now() > deadline) {
-            s?.warn(`Timed out after ${MAX_POLL_MS / 60_000} min — deployment may still be running`);
-            console.log(c.dim(`  Check the dashboard for deployment ${deploymentId}`));
-            process.exit(1);
+        // The API plans first (confirm=false) and only deploys on confirm=true.
+        if (!opts.yes) {
+          const plan = await client.deployments.deployWithIntent(opts.service, intent, { confirm: false });
+          if (opts.json) jsonOut(plan);
+          s?.succeed(c.success(`Plan: ${c.bold(plan.action)}`));
+          if (plan.reasoning) console.log('  ' + c.dim('Reasoning: ') + plan.reasoning);
+          if (plan.preview?.wouldDeploy?.length) {
+            console.log('  ' + c.dim('Targets:   ') + plan.preview.wouldDeploy.map((t) => t.slice(0, 8)).join(', '));
           }
-          await sleep(POLL_MS);
-          try {
-            deployment = await client.deployments.get(deploymentId);
-            consecutiveErrors = 0;
-            s && (s.text = `Status: ${statusColor(deployment.status)}`);
-          } catch (pollErr) {
-            consecutiveErrors++;
-            if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
-              s?.fail(c.error('Lost contact with API after multiple retries'));
-              bail(`Poll failed: ${(pollErr as Error).message}`);
-            }
-            // transient — keep polling
+          if (plan.preview?.wouldRollbackTo) {
+            console.log('  ' + c.dim('Roll back to: ') + c.id(plan.preview.wouldRollbackTo));
           }
+          console.log();
+          if (opts.dryRun) return;
+          const ok = await confirm({ message: 'Execute this plan?', default: false });
+          if (!ok) { console.log(c.dim('Aborted.')); return; }
         }
 
-        if (opts.json) {
-          jsonOut(deployment);
+        const s2 = opts.json ? null : spin('Executing plan…');
+        const result = await client.deployments.deployWithIntent(opts.service, intent, { confirm: true });
+        const ids = getDeploymentIds(result.result);
+        if (ids.length === 0) {
+          if (opts.json) jsonOut(result);
+          s2?.fail(c.error(`No deployment was started (action: ${result.action})`));
+          process.exit(1);
         }
+        if (s2) s2.text = `Deployment ${ids.map((id) => c.id(id.slice(0, 8))).join(', ')} started — waiting…`;
 
-        const ok = !['FAILED', 'CANCELLED'].includes(deployment.status.toUpperCase());
+        const deployments = await waitForDeployments(client, ids, s2);
+        if (opts.json) jsonOut(deployments.length === 1 ? deployments[0] : deployments);
 
-        if (ok) {
-          s?.succeed(c.success(`Deployment ${statusColor(deployment.status)}`));
-        } else {
-          s?.fail(c.error(`Deployment ${statusColor(deployment.status)}`));
-        }
+        const ok = deployments.every((d) => !isFailedStatus(d.status));
+        const summary = deployments.map((d) => statusColor(d.status)).join(', ');
+        if (ok) s2?.succeed(c.success(`Deployment ${summary}`));
+        else    s2?.fail(c.error(`Deployment ${summary}`));
 
+        for (const d of deployments) { console.log(); printDeployment(d); }
         console.log();
-        console.log('  ' + c.dim('ID:     ') + c.id(deployment.id));
-        console.log('  ' + c.dim('Status: ') + statusColor(deployment.status));
-        if (deployment.deployUrl) {
-          console.log('  ' + c.dim('URL:    ') + c.url(deployment.deployUrl));
-        }
-        if (deployment.completedAt) {
-          console.log('  ' + c.dim('Finished: ') + fmtDate(deployment.completedAt));
-        }
-        if (deployment.error) {
-          console.log('  ' + c.dim('Error:  ') + c.error(deployment.error));
-        }
-        console.log();
-
         if (!ok) process.exit(1);
       } catch (err) {
         s?.fail(c.error('Intent deploy failed'));

@@ -19,7 +19,7 @@ export const COMMANDS = [
 ];
 
 export const COMMAND_FLAGS: Record<string, string[]> = {
-  deploy: ['--service', '--commit', '--message', '--intent', '--token', '--url', '--canary', '--blue-green', '--wait'],
+  deploy: ['--service', '--commit', '--message', '--branch', '--strategy', '--intent', '--token', '--url', '--json'],
   logs: ['--service', '--deployment', '--follow', '--lines', '--since', '--token', '--url'],
   rollback: ['--service', '--deployment', '--token', '--url'],
   status: ['--service', '--all', '--token', '--url', '--json'],
@@ -192,7 +192,7 @@ function _cmdDesc(cmd: string): string {
     secrets: 'Manage service secrets',
     manifest: 'Deploy services declared in aw3.yaml',
     completion: 'Generate shell completion scripts',
-    dev: 'Start local cloud emulator',
+    dev: 'Generate a local Docker Compose dev environment',
     debug: 'Interactive troubleshooting TUI',
   };
   return descs[cmd] ?? cmd;

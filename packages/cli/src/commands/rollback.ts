@@ -2,7 +2,8 @@ import type { Command } from 'commander';
 import { confirm } from '@inquirer/prompts';
 import type { AW3Config } from '../lib/config.js';
 import { buildClient } from '../lib/client.js';
-import { spin, c, statusColor, bail, jsonOut } from '../lib/ui.js';
+import { getDeploymentIds } from '@aw3/sdk';
+import { spin, c, bail, jsonOut } from '../lib/ui.js';
 
 export function registerRollback(program: Command): void {
   program
@@ -10,6 +11,7 @@ export function registerRollback(program: Command): void {
     .description('Roll back a deployment to the previous stable version')
     .requiredOption('--deployment <id>', 'Deployment ID to roll back')
     .option('--to <targetId>',   'Target deployment ID to roll back to (default: last successful)')
+    .option('--approval <id>',   'Approved ApprovalRequest ID (required for production environments)')
     .option('--yes',             'Skip confirmation prompt')
     .option('--token <token>',   'API token (overrides config/env)')
     .option('--url <url>',       'API base URL (overrides config/env)')
@@ -17,6 +19,7 @@ export function registerRollback(program: Command): void {
     .action(async (opts: {
       deployment: string;
       to?: string;
+      approval?: string;
       yes?: boolean;
       token?: string;
       url?: string;
@@ -52,24 +55,27 @@ export function registerRollback(program: Command): void {
       const s = opts.json ? null : spin('Rolling back…');
 
       try {
-        const result = await client.deployments.rollback(opts.deployment, opts.to);
+        const result = await client.deployments.rollback(opts.deployment, opts.to, opts.approval);
 
         if (opts.json) {
           jsonOut(result);
         }
 
-        const d = result.deployment;
+        // Rollback re-deploys the target's commit as new deployment(s).
+        const ids = getDeploymentIds(result);
         s?.succeed(c.success('Rollback initiated'));
 
         console.log();
-        console.log('  ' + c.dim('New deployment: ') + c.id(d.id));
-        console.log('  ' + c.dim('Status:         ') + statusColor(d.status));
-        if (d.deployUrl) {
-          console.log('  ' + c.dim('URL:            ') + c.url(d.deployUrl));
+        if (result.rolledBackTo) {
+          console.log('  ' + c.dim('Rolled back to:  ') + c.id(result.rolledBackTo));
         }
-        if (result.message) {
-          console.log('  ' + c.dim('Message:        ') + result.message);
+        for (const id of ids) {
+          console.log('  ' + c.dim('New deployment:  ') + c.id(id));
         }
+        for (const f of result.failedTargets ?? []) {
+          console.log('  ' + c.dim(`Target ${f.targetId.slice(0, 8)}: `) + c.error(f.error));
+        }
+        if (ids.length) console.log(c.dim(`\n  Track with: aw3 logs --deployment ${ids[0]} --follow`));
         console.log();
       } catch (err) {
         s?.fail(c.error('Rollback failed'));

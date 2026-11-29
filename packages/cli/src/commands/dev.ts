@@ -18,46 +18,38 @@
 
 import type { Command } from 'commander';
 import { randomBytes } from 'node:crypto';
-import { buildClient } from '../lib/client.js';
 import { c } from '../lib/ui.js';
 import { readManifest, getManifestServices, type ManifestService } from '../lib/readManifest.js';
 
 type DevOptions = {
   port?: string;
   provider?: string;
-  noDb?: boolean;
-  noRedis?: boolean;
+  db?: boolean;
+  redis?: boolean;
   generateCompose?: boolean;
   offline?: boolean;
-  token?: string;
-  url?: string;
 };
 
 export function registerDev(program: Command): void {
   program
     .command('dev')
     .description(
-      'Start local cloud emulator for development\n\n' +
-      'Spins up local services that mock your cloud provider:\n' +
-      '  - AW3 proxy server (default port 4000)\n' +
+      'Local development environment (Docker Compose)\n\n' +
+      'Generates docker-compose.dev.yml from aw3.yaml with:\n' +
+      '  - your services (default proxy port 4000)\n' +
       '  - MinIO object storage (port 9000)\n' +
-      '  - Local Redis & PostgreSQL\n' +
-      '  - Generates .env.local with all credentials\n\n' +
+      '  - local Redis & PostgreSQL\n\n' +
       'Examples:\n' +
-      '  aw3 dev                          # Start all emulated services\n' +
-      '  aw3 dev --port 4001              # Use custom port\n' +
-      '  aw3 dev --provider aws           # Mock AWS provider\n' +
-      '  aw3 dev --generate-compose       # Create docker-compose.dev.yml\n' +
-      '  aw3 dev --no-db --no-redis       # Only start proxy',
+      '  aw3 dev --generate-compose                 # Create docker-compose.dev.yml\n' +
+      '  aw3 dev --generate-compose --port 4001     # Use custom port\n' +
+      '  aw3 dev --generate-compose --no-db --no-redis',
     )
     .option('--port <port>', 'Local proxy port (default: 4000)', '4000')
     .option('--provider <provider>', 'Cloud provider to emulate (aws|gcp|azure|do)', 'aws')
-    .option('--no-db', 'Skip local PostgreSQL emulation')
-    .option('--no-redis', 'Skip local Redis emulation')
+    .option('--no-db', 'Skip local PostgreSQL')
+    .option('--no-redis', 'Skip local Redis')
     .option('--generate-compose', 'Generate docker-compose.dev.yml and exit')
-    .option('--offline', 'Generate docker-compose.dev.yml locally without calling the API (reads aw3.yaml)')
-    .option('--token <token>', 'API token (overrides config/env)')
-    .option('--url <url>', 'API base URL (overrides config/env)')
+    .option('--offline', 'Accepted for compatibility; generation is always local')
     .action(async (opts: DevOptions) => {
       const portNum = parseInt(opts.port ?? '4000', 10);
       if (isNaN(portNum) || portNum < 1 || portNum > 65535) {
@@ -65,120 +57,32 @@ export function registerDev(program: Command): void {
         process.exit(1);
       }
 
-      const overrides: { token?: string; baseUrl?: string } = {};
-      if (opts.token) overrides.token = opts.token;
-      if (opts.url) overrides.baseUrl = opts.url;
-
-      const client = buildClient(overrides);
-
-      if (opts.generateCompose) {
-        if (opts.offline) {
-          // ── Offline: generate locally from aw3.yaml ────────────────────────
-          const manifest = readManifest();
-          const composeContent = generateLocalCompose({
-            manifest: manifest ?? undefined,
-            port: portNum,
-            provider: opts.provider ?? 'aws',
-            includeDb: !opts.noDb,
-            includeRedis: !opts.noRedis,
-          });
-          const fsSync = await import('fs');
-          fsSync.writeFileSync('docker-compose.dev.yml', composeContent, 'utf8');
-          console.log(c.success('✓') + '  Created docker-compose.dev.yml  ' + c.dim('(offline, from aw3.yaml)'));
-          console.log('');
-          console.log('  Start:  ' + c.bold('docker compose -f docker-compose.dev.yml up -d'));
-          console.log('  Stop:   ' + c.bold('docker compose -f docker-compose.dev.yml down'));
-          console.log('  Logs:   ' + c.bold('docker compose -f docker-compose.dev.yml logs -f'));
-          return;
-        }
-
-        // ── Online: ask the API ────────────────────────────────────────────
-        console.log('Generating docker-compose.dev.yml...');
-        try {
-          const result = await (client as any).post('/emulator/generate-compose', {
-            port: portNum,
-            provider: opts.provider ?? 'aws',
-            includeDb: !opts.noDb,
-            includeRedis: !opts.noRedis,
-          });
-          const composeContent = result.compose ?? result.content ?? '';
-          const fs = await import('fs');
-          fs.writeFileSync('docker-compose.dev.yml', composeContent, 'utf8');
-          console.log('Created docker-compose.dev.yml');
-          console.log('\nStart with: docker compose -f docker-compose.dev.yml up -d');
-        } catch (err: any) {
-          console.warn('API unavailable — falling back to offline compose generation...');
-          const manifest = readManifest();
-          const composeContent = generateLocalCompose({
-            manifest: manifest ?? undefined,
-            port: portNum,
-            provider: opts.provider ?? 'aws',
-            includeDb: !opts.noDb,
-            includeRedis: !opts.noRedis,
-          });
-          const fsSync = await import('fs');
-          fsSync.writeFileSync('docker-compose.dev.yml', composeContent, 'utf8');
-          console.log(c.success('✓') + '  Created docker-compose.dev.yml  ' + c.dim('(offline fallback)'));
-          console.log('\nStart with: docker compose -f docker-compose.dev.yml up -d');
-        }
-        return;
-      }
-
-      console.log('Starting local cloud emulator...');
-      console.log(`  Provider:    ${opts.provider ?? 'aws'}`);
-      console.log(`  Proxy port:  ${opts.port ?? 4000}`);
-      console.log(`  PostgreSQL:  ${opts.noDb ? 'disabled' : 'enabled'}`);
-      console.log(`  Redis:       ${opts.noRedis ? 'disabled' : 'enabled'}`);
-      console.log('');
-
-      try {
-        const result = await (client as any).post('/emulator/start', {
-          port: portNum,
-          provider: opts.provider ?? 'aws',
-          includeDb: !opts.noDb,
-          includeRedis: !opts.noRedis,
-        });
-
-        const { emulatorId, services, envFile } = result;
-
-        console.log(`Emulator started (ID: ${emulatorId})`);
-        console.log('');
-        console.log('Services:');
-        for (const svc of (services ?? [])) {
-          console.log(`  ${svc.name.padEnd(20)} ${svc.url}`);
-        }
-
-        if (envFile) {
-          const fs = await import('fs');
-          fs.writeFileSync('.env.local', envFile, 'utf8');
-          console.log('');
-          console.log('Created .env.local with local service credentials.');
-        }
-
-        console.log('');
-        console.log('Emulator is running. Press Ctrl+C to stop.');
-
-        // Handle stop on Ctrl+C
-        process.on('SIGINT', async () => {
-          console.log('\nStopping emulator...');
-          try {
-            await (client as any).post('/emulator/stop', { emulatorId });
-            console.log('Emulator stopped.');
-          } catch {
-            // Ignore stop errors
-          }
-          process.exit(0);
-        });
-
-        // Keep process alive
-        await new Promise<void>(() => {}); // Wait indefinitely until killed
-      } catch (err: any) {
-        console.error('Failed to start emulator:', err.message);
-        console.error('\nMake sure your AW3 API server is running and the emulator service is available.');
-        console.error('You can also run locally with Docker:');
-        console.error('  aw3 dev --generate-compose --offline && docker compose -f docker-compose.dev.yml up -d');
+      // There is no hosted emulator API (/emulator/* routes don't exist), so the
+      // environment is always generated locally and run with Docker.
+      if (!opts.generateCompose) {
+        console.error(c.error('✗') + '  `aw3 dev` runs the local environment with Docker Compose:');
+        console.error('');
+        console.error('  ' + c.bold('aw3 dev --generate-compose'));
+        console.error('  ' + c.bold('docker compose -f docker-compose.dev.yml up -d'));
         process.exit(1);
       }
+
+      const manifest = readManifest();
+      const composeContent = generateLocalCompose({
+        manifest: manifest ?? undefined,
+        port: portNum,
+        provider: opts.provider ?? 'aws',
+        // commander maps --no-db / --no-redis to db=false / redis=false
+        includeDb: opts.db !== false,
+        includeRedis: opts.redis !== false,
+      });
+      const fsSync = await import('fs');
+      fsSync.writeFileSync('docker-compose.dev.yml', composeContent, 'utf8');
+      console.log(c.success('✓') + '  Created docker-compose.dev.yml  ' + c.dim(manifest ? '(from aw3.yaml)' : '(no aw3.yaml found — defaults)'));
+      console.log('');
+      console.log('  Start:  ' + c.bold('docker compose -f docker-compose.dev.yml up -d'));
+      console.log('  Stop:   ' + c.bold('docker compose -f docker-compose.dev.yml down'));
+      console.log('  Logs:   ' + c.bold('docker compose -f docker-compose.dev.yml logs -f'));
     });
 }
 

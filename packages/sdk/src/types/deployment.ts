@@ -1,11 +1,12 @@
+/** Deployment statuses as stored by the API (lowercase). */
 export type DeploymentStatus =
-  | 'PENDING'
-  | 'BUILDING'
-  | 'DEPLOYING'
-  | 'RUNNING'
-  | 'FAILED'
-  | 'CANCELLED'
-  | 'ROLLED_BACK';
+  | 'pending'
+  | 'building'
+  | 'deploying'
+  | 'active'
+  | 'failed'
+  | 'cancelled'
+  | 'rollback';
 
 export type DeploymentStrategy = 'standard' | 'blue-green' | 'canary';
 
@@ -26,9 +27,47 @@ export interface Deployment {
   error?: string;
 }
 
+/** Per-target outcome inside a deploy response. */
+export interface DeployTargetOutcome {
+  targetId: string;
+  /** Provider account ID backing the target. */
+  provider: string;
+  weight: number;
+  status: 'fulfilled' | 'rejected';
+  /** Present when status is 'fulfilled'. */
+  result?: { deploymentId: string; targetId: string; result?: unknown };
+  /** Present when status is 'rejected'. */
+  error?: string;
+  region?: string;
+}
+
+/**
+ * Response of POST /deployments (and rollback). A deploy fans out to every active
+ * provider target, so one call can create several Deployment records; use
+ * `getDeploymentIds()` to collect them.
+ */
 export interface DeployResult {
-  deployment: Deployment;
+  serviceId: string;
+  totalTargets: number;
+  succeeded: number;
+  failed: number;
+  failedTargets: Array<{ targetId: string; providerAccountId: string; region: string; error: string }>;
+  details: DeployTargetOutcome[];
+  /** Rollback only: the deployment whose commit was re-deployed. */
+  rolledBackTo?: string;
+}
+
+/** Response of POST /deployments/intent. */
+export interface DeployIntentResult {
+  intent: string;
+  action: string;
+  reasoning?: string;
+  /** true when called with confirm=false: nothing was deployed. */
+  dryRun?: boolean;
+  preview?: { wouldDeploy: string[]; wouldRollbackTo: string | null };
   message?: string;
+  /** Present once executed (confirm=true). */
+  result?: unknown;
 }
 
 export interface DeployOptions {
@@ -36,10 +75,14 @@ export interface DeployOptions {
   commitMessage?: string;
   strategy?: DeploymentStrategy;
   canaryPercent?: number;
-  targetId?: string;
+  /** Sent for forward compatibility; POST /deployments currently ignores it (deploys `commitSha`). */
   branch?: string;
   testCoveragePercent?: number;
   highestVulnerabilitySeverity?: 'critical' | 'high' | 'medium' | 'low' | 'none';
+  /** Approved ApprovalRequest ID — required for production environments. */
+  approvalId?: string;
+  /** Duplicate requests with the same key return the first result. */
+  idempotencyKey?: string;
 }
 
 export type RecommendationStatus = 'pending' | 'applied' | 'dismissed';

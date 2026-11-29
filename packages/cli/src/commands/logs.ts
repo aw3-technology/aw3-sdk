@@ -14,9 +14,10 @@ function levelColor(level: string, msg: string): string {
 }
 
 function printEntry(entry: LogEntry): void {
-  const ts    = new Date(entry.timestamp).toISOString();
-  const level = entry.level.toUpperCase().padEnd(5);
-  const line  = `${c.dim(ts)} ${c.info(`[${level}]`)} ${levelColor(entry.level, entry.message)}`;
+  const t     = new Date(entry.timestamp ?? Date.now());
+  const ts    = isNaN(t.getTime()) ? String(entry.timestamp) : t.toISOString();
+  const level = String(entry.level ?? 'info').toUpperCase().padEnd(5);
+  const line  = `${c.dim(ts)} ${c.info(`[${level}]`)} ${levelColor(String(entry.level ?? 'info'), String(entry.message ?? ''))}`;
   console.log(line);
 }
 

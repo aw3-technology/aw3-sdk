@@ -3,13 +3,12 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 export const costTools: Tool[] = [
   {
     name: 'get_cost_summary',
-    description: 'Get cost summary broken down by provider, service, and category. Defaults to last 30 days.',
+    description: 'Get the org cost summary (USD) broken down by provider and category. Unbounded unless from/to are given.',
     inputSchema: {
       type: 'object',
       properties: {
         from: { type: 'string', description: 'ISO 8601 start date.' },
         to: { type: 'string', description: 'ISO 8601 end date.' },
-        serviceId: { type: 'string', description: 'Filter by service ID.' },
       },
       required: [],
     },
@@ -20,7 +19,7 @@ export const costTools: Tool[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        groupBy: { type: 'string', enum: ['provider', 'category', 'service', 'region'], description: 'Dimension to group by.' },
+        groupBy: { type: 'string', enum: ['provider', 'category', 'service', 'project', 'environment'], description: 'Dimension to group by.' },
         from: { type: 'string', description: 'ISO 8601 start date.' },
         to: { type: 'string', description: 'ISO 8601 end date.' },
       },

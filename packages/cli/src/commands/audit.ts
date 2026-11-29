@@ -18,10 +18,12 @@ export function registerAudit(program: Command): void {
     .option('--outcome <out>',   'Filter by outcome: success | failure')
     .option('--since <date>',    'Start time (ISO 8601, e.g. 2026-01-01T00:00:00Z)')
     .option('--until <date>',    'End time (ISO 8601)')
+    .option('--cursor <id>',     'Continue from a previous page (printed after a full page)')
     .option('--token <token>',   'API token (overrides config/env)')
     .option('--url <url>',       'API base URL (overrides config/env)')
     .option('--json',            'Output raw JSON')
     .action(async (opts: {
+      cursor?: string;
       limit: string; action?: string; resource?: string;
       user?: string; outcome?: string; since?: string; until?: string;
       token?: string; url?: string; json?: boolean;
@@ -32,8 +34,9 @@ export function registerAudit(program: Command): void {
 
       const s = opts.json ? null : spin('Fetching audit log…');
       try {
-        const result = await rawRequest<{ data: any[]; nextCursor?: string }>(
+        const result = await rawRequest<{ data: any[]; nextCursor?: string; pagination?: { hasMore?: boolean; nextCursor?: string } }>(
           'GET', '/audit-logs', overrides, undefined, {
+            cursor:   opts.cursor,
             limit:    opts.limit,
             action:   opts.action,
             resource: opts.resource,
@@ -56,8 +59,9 @@ export function registerAudit(program: Command): void {
             statusColor(e.outcome === 'success' ? 'SUCCESS' : 'FAILED'),
           ]),
         );
-        if (result.nextCursor) {
-          console.log(c.dim(`  (more results available — use --cursor or increase --limit)`));
+        const nextCursor = result.pagination?.nextCursor ?? result.nextCursor;
+        if (nextCursor) {
+          console.log(c.dim(`  (more results available — next page: --cursor ${nextCursor})`));
         }
         console.log();
       } catch (err) {
@@ -83,13 +87,16 @@ export function registerAudit(program: Command): void {
       try {
         const result = await rawRequest<any>('GET', '/audit-logs/verify', overrides);
         if (opts.json) jsonOut(result);
-        if (result.valid) {
-          s?.succeed(c.success('Audit log integrity verified — hash chain is intact'));
+        // GET /audit-logs/verify → { verified, totalEntries, firstTamperedId? } (admin role)
+        if (result.verified ?? result.valid) {
+          s?.succeed(c.success(`Audit log integrity verified — hash chain is intact (${result.totalEntries ?? '?'} entries)`));
         } else {
           s?.fail(c.error('Audit log integrity check FAILED'));
-          if (result.firstViolationId) {
-            console.log(c.error(`  First violation at entry: ${result.firstViolationId}`));
+          const first = result.firstTamperedId ?? result.firstViolationId;
+          if (first) {
+            console.log(c.error(`  First violation at entry: ${first}`));
           }
+          process.exitCode = 1;
         }
         console.log();
       } catch (err) {

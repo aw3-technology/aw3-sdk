@@ -52,10 +52,16 @@ export const handlers: HandlerMap = {
     sdk.traffic.getStatus(a.serviceId as string),
 
   advance_canary: ({ sdk }, a) =>
-    sdk.traffic.advanceCanary(a.serviceId as string),
+    sdk.traffic.advanceCanary(a.serviceId as string, {
+      canaryTargetId: a.canaryTargetId as string,
+      stableTargetId: a.stableTargetId as string,
+    }),
 
   rollback_canary: ({ sdk }, a) =>
-    sdk.traffic.rollbackCanary(a.serviceId as string),
+    sdk.traffic.rollbackCanary(a.serviceId as string, {
+      canaryTargetId: a.canaryTargetId as string,
+      stableTargetId: a.stableTargetId as string,
+    }),
 
   set_traffic_weights: ({ sdk }, a) =>
     sdk.traffic.setWeights(a.serviceId as string, a.weights as Record<string, number>),
@@ -134,8 +140,8 @@ export const requiredArgs: RequiredArgsMap = {
   cancel_scheduled_deployment: ['scheduledDeploymentId'],
   // Traffic
   get_traffic_status: ['serviceId'],
-  advance_canary: ['serviceId'],
-  rollback_canary: ['serviceId'],
+  advance_canary: ['serviceId', 'canaryTargetId', 'stableTargetId'],
+  rollback_canary: ['serviceId', 'canaryTargetId', 'stableTargetId'],
   set_traffic_weights: ['serviceId', 'weights'],
   // Canary Analysis
   start_canary_analysis: ['deploymentId'],

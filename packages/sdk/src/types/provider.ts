@@ -9,24 +9,27 @@ export type CloudProvider =
   | 'kubernetes'
   | 'flyio';
 
-export type ProviderStatus = 'active' | 'inactive' | 'error' | 'pending';
+export type ProviderStatus = 'active' | 'inactive' | 'revoked' | 'error' | 'pending';
 
 export interface ProviderAccount {
   id: string;
   orgId: string;
-  provider: CloudProvider;
+  provider: CloudProvider | string;
+  accountType?: 'customer_owned' | 'aw3_managed';
   displayName: string;
   status: ProviderStatus;
   scopes?: string[];
   tags?: Record<string, string>;
-  lastVerifiedAt?: string;
+  lastVerifiedAt?: string | null;
   createdAt: string;
 }
 
 export interface CreateProviderOptions {
-  provider: CloudProvider;
+  provider: CloudProvider | string;
   displayName: string;
-  credentials: string;
+  /** JSON-encoded credentials object; required unless accountType is 'aw3_managed'. */
+  credentials?: string;
+  accountType?: 'customer_owned' | 'aw3_managed';
   scopes?: string[];
   tags?: Record<string, string>;
 }

@@ -15,6 +15,7 @@
 import type { Command } from 'commander';
 import fs from 'fs';
 import path from 'path';
+import { getDeploymentIds } from '@aw3/sdk';
 import { buildClient } from '../lib/client.js';
 import { c, spin, bail } from '../lib/ui.js';
 import {
@@ -142,14 +143,33 @@ export function registerManifest(program: Command): void {
 
       const results: Array<{ name: string; id?: string; status: string; error?: string }> = [];
 
+      // The deploy API takes a service ID; aw3.yaml names services, so match by name.
+      let existing: Array<{ id: string; name: string }> = [];
+      try {
+        existing = (await client.services.list()).data as Array<{ id: string; name: string }>;
+      } catch (err) {
+        bail(`Could not list services: ${(err as Error).message}`);
+      }
+
       for (const svc of services) {
         const s = spin(`Deploying ${c.bold(svc.name)}…`);
+        const match = existing.find((e) => e.name === svc.name);
+        if (!match) {
+          const message = 'no service with this name; create it in the dashboard first';
+          s.fail(`${c.error(svc.name)} — ${c.dim(message)}`);
+          results.push({ name: svc.name, status: 'failed', error: message });
+          continue;
+        }
 
         try {
-          const payload = buildDeployPayload(svc);
-          const result = await (client as any).post('/deployments', payload);
+          const strategy = svc.deploy?.strategy;
+          const result = await client.deployments.deploy(match.id, {
+            // aw3.yaml's rolling/recreate both map to the API's standard rollout.
+            strategy: strategy === 'blue-green' || strategy === 'canary' ? strategy : 'standard',
+          });
 
-          const depId: string = result?.deployment?.id ?? result?.id ?? 'unknown';
+          // POST /deployments returns per-target outcomes, not a single deployment.
+          const depId: string = getDeploymentIds(result)[0] ?? 'unknown';
           s.succeed(`${c.success(svc.name)} — deployment ${c.dim(depId.slice(0, 8))}`);
           results.push({ name: svc.name, id: depId, status: 'started' });
         } catch (err: any) {
@@ -205,38 +225,6 @@ export function registerManifest(program: Command): void {
     });
 }
 
-function buildDeployPayload(svc: ManifestService): string {
-  const obj: Record<string, unknown> = {
-    serviceName: svc.name,
-    serviceType: svc.type ?? 'web',
-  };
-
-  if (svc.runtime)            obj.runtime = svc.runtime;
-  if (svc.build?.command)     obj.buildCommand = svc.build.command;
-  if (svc.start?.command)     obj.startCommand = svc.start.command;
-  if (svc.start?.port)        obj.port = svc.start.port;
-  if (svc.deploy?.strategy)   obj.strategy = svc.deploy.strategy;
-  if (svc.regions?.length)    obj.regions = svc.regions;
-  if (svc.provider)           obj.provider = svc.provider;
-  if (svc.env)                obj.envVars = Object.entries(svc.env).map(([k, v]) => ({ key: k, value: v }));
-
-  if (svc.resources) {
-    obj.resources = {
-      memory: svc.resources.memory,
-      cpu: svc.resources.cpu,
-    };
-  }
-
-  if (svc.scaling) {
-    obj.scaling = {
-      minInstances: svc.scaling.min,
-      maxInstances: svc.scaling.max,
-      targetCpuPercent: svc.scaling.targetCpu,
-    };
-  }
-
-  return JSON.stringify(obj);
-}
 
 function generateManifestTemplate(appName: string, type: string, runtime: string): string {
   const startCommands: Record<string, string> = {

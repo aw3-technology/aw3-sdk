@@ -1,5 +1,6 @@
 import type { CreateProviderOptions, ProviderAccount } from '../types/provider.js';
 import type { PaginatedResult } from '../types/common.js';
+import { toPage } from '../utils.js';
 
 type RequestFn = <T>(
   method: string,
@@ -11,12 +12,10 @@ type RequestFn = <T>(
 export class ProviderResource {
   constructor(private readonly req: RequestFn) {}
 
-  /** List cloud provider accounts configured for the org. */
+  /** List cloud provider accounts configured for the org (GET /providers is unpaginated). */
   async list(options?: { cursor?: string; limit?: number }): Promise<PaginatedResult<ProviderAccount>> {
-    return this.req<PaginatedResult<ProviderAccount>>('GET', '/providers', undefined, {
-      cursor: options?.cursor,
-      limit: options?.limit,
-    });
+    const page = toPage<ProviderAccount>(await this.req<unknown>('GET', '/providers'));
+    return options?.limit ? { ...page, data: page.data.slice(0, options.limit) } : page;
   }
 
   /** Fetch a single provider account. */
@@ -34,16 +33,42 @@ export class ProviderResource {
 
   /** Deactivate and remove a provider account. */
   async delete(id: string): Promise<void> {
-    return this.req<void>('DELETE', `/providers/${id}`);
+    await this.req<void>('DELETE', `/providers/${id}`);
   }
 
-  /** Trigger an on-demand credential health check for a provider. */
-  async checkHealth(id: string): Promise<{ status: string; message?: string }> {
-    return this.req<{ status: string; message?: string }>('POST', `/providers/${id}/health-check`);
+  /** Trigger an on-demand credential health check for a provider (admin role). */
+  async checkHealth(id: string): Promise<{
+    status: string;
+    healthy: boolean;
+    message?: string;
+    latencyMs?: number | null;
+    checkedAt?: string;
+  }> {
+    const raw = await this.req<{ status: string; healthy: boolean; details?: string; latencyMs?: number | null; checkedAt?: string }>(
+      'POST', `/providers/${id}/health-check`,
+    );
+    return { ...raw, message: raw?.details };
   }
 
-  /** Get bulk health status for all registered providers. */
-  async getBulkHealth(): Promise<Array<{ providerId: string; status: string; checkedAt: string }>> {
-    return this.req<Array<{ providerId: string; status: string; checkedAt: string }>>('GET', '/providers/health');
+  /** Get stored health status for all registered providers (no live checks). */
+  async getBulkHealth(): Promise<Array<{
+    providerId: string;
+    provider: string;
+    displayName?: string;
+    status: string;
+    checkedAt?: string | null;
+    healthWarning?: string | null;
+  }>> {
+    const raw = await this.req<{ data?: Array<{ id: string; provider: string; displayName?: string; status: string; lastVerifiedAt?: string | null; healthWarning?: string | null }> }>(
+      'GET', '/providers/health',
+    );
+    return (raw?.data ?? []).map((a) => ({
+      providerId: a.id,
+      provider: a.provider,
+      displayName: a.displayName,
+      status: a.status,
+      checkedAt: a.lastVerifiedAt ?? null,
+      healthWarning: a.healthWarning ?? null,
+    }));
   }
 }

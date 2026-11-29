@@ -22,7 +22,7 @@ export function registerAlerts(program: Command): void {
 
       const s = opts.json ? null : spin('Fetching alert rules…');
       try {
-        const result = await rawRequest<{ data: any[] }>(
+        const result = await rawRequest<{ rules?: any[]; data?: any[] }>(
           'GET', '/alert-rules', overrides, undefined, { limit: opts.limit },
         );
         if (opts.json) jsonOut(result);
@@ -30,11 +30,11 @@ export function registerAlerts(program: Command): void {
         console.log();
         printTable(
           ['ID', 'NAME', 'METRIC', 'CONDITION', 'STATUS', 'UPDATED'],
-          (result.data ?? []).map((r: any) => [
+          (result.rules ?? result.data ?? []).map((r: any) => [
             c.id((r.id ?? '').slice(0, 8)),
             c.bold(r.name ?? ''),
-            r.metric ?? '',
-            `${r.operator ?? ''} ${r.threshold ?? ''}`,
+            r.metricName ?? r.metric ?? '',
+            `${r.condition ?? r.operator ?? ''} ${r.threshold ?? ''}`,
             statusColor(r.enabled ? 'ACTIVE' : 'INACTIVE'),
             fmtDate(r.updatedAt),
           ]),
@@ -61,14 +61,17 @@ export function registerAlerts(program: Command): void {
 
       const s = opts.json ? null : spin('Fetching alert rule…');
       try {
-        const rule = await rawRequest<any>('GET', `/alert-rules/${id}`, overrides);
+        // There is no GET /alert-rules/:id; find it in the list (full ID or prefix).
+        const all = await rawRequest<{ rules?: any[] }>('GET', '/alert-rules', overrides);
+        const rule = (all.rules ?? []).find((r: any) => r.id === id || r.id?.startsWith(id));
+        if (!rule) throw new Error(`No alert rule ${id}`);
         if (opts.json) jsonOut(rule);
         s?.succeed(c.success('Alert rule'));
         console.log();
         console.log('  ' + c.dim('ID:       ') + c.id(rule.id));
         console.log('  ' + c.dim('Name:     ') + c.bold(rule.name));
-        console.log('  ' + c.dim('Metric:   ') + rule.metric);
-        console.log('  ' + c.dim('Condition:') + ` ${rule.operator} ${rule.threshold}`);
+        console.log('  ' + c.dim('Metric:   ') + (rule.metricName ?? rule.metric));
+        console.log('  ' + c.dim('Condition:') + ` ${rule.condition ?? rule.operator} ${rule.threshold}`);
         console.log('  ' + c.dim('Window:   ') + `${rule.windowMinutes ?? '?'}m`);
         console.log('  ' + c.dim('Severity: ') + (rule.severity ?? 'warning'));
         console.log('  ' + c.dim('Status:   ') + statusColor(rule.enabled ? 'ACTIVE' : 'INACTIVE'));
@@ -106,15 +109,16 @@ export function registerAlerts(program: Command): void {
 
       const s = opts.json ? null : spin('Creating alert rule…');
       try {
-        const rule = await rawRequest<any>('POST', '/alert-rules', overrides, {
+        const res = await rawRequest<any>('POST', '/alert-rules', overrides, {
           name:           opts.name,
-          metric:         opts.metric,
-          operator:       opts.operator,
+          metricName:     opts.metric,
+          condition:      opts.operator,
           threshold:      parseFloat(opts.threshold),
           windowMinutes:  parseInt(opts.window, 10),
           severity:       opts.severity,
           serviceId:      opts.service,
         });
+        const rule = res?.rule ?? res;
         if (opts.json) jsonOut(rule);
         s?.succeed(c.success('Alert rule created'));
         console.log();
@@ -132,7 +136,7 @@ export function registerAlerts(program: Command): void {
   cmd
     .command('delete <id>')
     .description('Delete an alert rule')
-    .option('--yes, -y',      'Skip confirmation')
+    .option('-y, --yes',      'Skip confirmation')
     .option('--token <token>', 'API token (overrides config/env)')
     .option('--url <url>',    'API base URL (overrides config/env)')
     .action(async (id: string, opts: { yes?: boolean; token?: string; url?: string }) => {
@@ -165,17 +169,17 @@ export function registerAlerts(program: Command): void {
 
       const s = opts.json ? null : spin('Fetching alert firings…');
       try {
-        const result = await rawRequest<{ data: any[] }>('GET', '/alert-rules/firings', overrides);
+        const result = await rawRequest<{ firings?: any[]; data?: any[] }>('GET', '/alert-rules/firings', overrides);
         if (opts.json) jsonOut(result);
         s?.succeed(c.success('Alert firings'));
         console.log();
         printTable(
           ['ID', 'RULE', 'VALUE', 'SEVERITY', 'STATUS', 'FIRED AT'],
-          (result.data ?? []).map((f: any) => [
+          (result.firings ?? result.data ?? []).map((f: any) => [
             c.id((f.id ?? '').slice(0, 8)),
-            c.bold(f.alertRuleName ?? f.alertRuleId ?? ''),
+            c.bold(f.rule?.name ?? f.alertRuleName ?? f.ruleId ?? ''),
             String(f.value ?? ''),
-            f.severity ?? '',
+            f.rule?.severity ?? f.severity ?? '',
             statusColor(f.resolvedAt ? 'RESOLVED' : 'ACTIVE'),
             fmtDate(f.firedAt),
           ]),

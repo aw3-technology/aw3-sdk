@@ -1,16 +1,11 @@
 import type { Command } from 'commander';
 import type { AW3Config } from '../lib/config.js';
 import { buildClient } from '../lib/client.js';
-import { spin, c, statusColor, fmtDate, bail, jsonOut } from '../lib/ui.js';
+import { getDeploymentIds, type DeploymentStrategy } from '@aw3/sdk';
+import { spin, c, statusColor, bail, jsonOut } from '../lib/ui.js';
+import { waitForDeployments, printDeployment, isFailedStatus } from '../lib/deployments.js';
 
-const TERMINAL = new Set(['RUNNING', 'FAILED', 'CANCELLED', 'ROLLED_BACK', 'COMPLETED', 'SUCCESS']);
-const POLL_MS = 2_000;
-const MAX_POLL_MS = 30 * 60 * 1_000;
-const MAX_CONSECUTIVE_ERRORS = 10;
-
-function sleep(ms: number): Promise<void> {
-  return new Promise(r => setTimeout(r, ms));
-}
+const STRATEGIES = ['standard', 'blue-green', 'canary'];
 
 export function registerDeploy(program: Command): void {
   program
@@ -19,7 +14,7 @@ export function registerDeploy(program: Command): void {
     .requiredOption('--service <serviceId>', 'Service ID to deploy')
     .option('--commit <sha>',    'Git commit SHA')
     .option('--message <msg>',   'Commit message')
-    .option('--branch <branch>', 'Branch to deploy')
+    .option('--branch <branch>', 'Branch label (the API deploys --commit, or the latest build when omitted)')
     .option('--strategy <s>',    'Deployment strategy: standard | blue-green | canary', 'standard')
     .option('--intent <text>',   'Natural language deployment intent (uses AI resolver)')
     .option('--token <token>',   'API token (overrides config/env)')
@@ -36,6 +31,10 @@ export function registerDeploy(program: Command): void {
       url?: string;
       json?: boolean;
     }) => {
+      if (opts.strategy && !STRATEGIES.includes(opts.strategy)) {
+        bail(`--strategy must be one of: ${STRATEGIES.join(', ')}`);
+      }
+
       const overrides: Partial<AW3Config> = {};
       if (opts.token) overrides.token = opts.token;
       if (opts.url)   overrides.baseUrl = opts.url;
@@ -53,17 +52,19 @@ export function registerDeploy(program: Command): void {
           : `Triggering deployment for ${c.bold(opts.service)}`
       );
 
-      let result: Awaited<ReturnType<typeof client.deployments.deploy>>;
+      let result: unknown;
 
       try {
         if (opts.intent) {
-          result = await client.deployments.deployWithIntent(opts.service, opts.intent);
+          // `deploy --intent` is an explicit deploy, so execute the plan (confirm=true).
+          // `aw3 intent` previews the plan first.
+          result = await client.deployments.deployWithIntent(opts.service, opts.intent, { confirm: true });
         } else {
           result = await client.deployments.deploy(opts.service, {
             commitSha:     opts.commit,
             commitMessage: opts.message,
             branch:        opts.branch,
-            strategy:      opts.strategy as any,
+            strategy:      opts.strategy as DeploymentStrategy,
           });
         }
       } catch (err) {
@@ -71,61 +72,34 @@ export function registerDeploy(program: Command): void {
         bail((err as Error).message);
       }
 
-      const deploymentId = result.deployment.id;
-      if (s) s.text = `Deployment ${c.id(deploymentId.slice(0, 8))} started — waiting…`;
-
-      // Poll until terminal status or timeout
-      let deployment = result.deployment;
-      const deadline = Date.now() + MAX_POLL_MS;
-      let consecutiveErrors = 0;
-
-      while (!TERMINAL.has(deployment.status.toUpperCase())) {
-        if (Date.now() > deadline) {
-          s?.warn(`Timed out after ${MAX_POLL_MS / 60_000} min — deployment may still be running`);
-          console.log(c.dim(`  Check the dashboard for deployment ${deploymentId}`));
-          process.exit(1);
-        }
-        await sleep(POLL_MS);
-        try {
-          deployment = await client.deployments.get(deploymentId);
-          consecutiveErrors = 0;
-          s && (s.text = `Status: ${statusColor(deployment.status)}`);
-        } catch (pollErr) {
-          consecutiveErrors++;
-          if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
-            s?.fail(c.error('Lost contact with API after multiple retries'));
-            bail(`Poll failed: ${(pollErr as Error).message}`);
-          }
-          // transient — keep polling
-        }
+      // One deploy fans out to every active provider target: one Deployment per target.
+      const ids = getDeploymentIds(result);
+      if (ids.length === 0) {
+        s?.fail(c.error('No deployment was started'));
+        const failures = (result as { failedTargets?: Array<{ targetId: string; error: string }> }).failedTargets ?? [];
+        for (const f of failures) console.log(c.dim(`  ${f.targetId.slice(0, 8)}: `) + c.error(f.error));
+        if (opts.json) jsonOut(result);
+        process.exit(1);
       }
+      if (s) s.text = `Deployment ${ids.map((id) => c.id(id.slice(0, 8))).join(', ')} started — waiting…`;
+
+      const deployments = await waitForDeployments(client, ids, s);
 
       if (opts.json) {
-        jsonOut(deployment);
+        jsonOut(deployments.length === 1 ? deployments[0] : deployments);
       }
 
-      const ok = !['FAILED', 'CANCELLED'].includes(deployment.status.toUpperCase());
-
+      const ok = deployments.every((d) => !isFailedStatus(d.status));
+      const summary = deployments.map((d) => statusColor(d.status)).join(', ');
       if (ok) {
-        s?.succeed(c.success(`Deployment ${statusColor(deployment.status)}`));
+        s?.succeed(c.success(`Deployment ${summary}`));
       } else {
-        s?.fail(c.error(`Deployment ${statusColor(deployment.status)}`));
+        s?.fail(c.error(`Deployment ${summary}`));
       }
 
-      console.log();
-      console.log('  ' + c.dim('ID:      ') + c.id(deployment.id));
-      console.log('  ' + c.dim('Status:  ') + statusColor(deployment.status));
-      if (deployment.commitSha) {
-        console.log('  ' + c.dim('Commit:  ') + c.muted(deployment.commitSha.slice(0, 8)));
-      }
-      if (deployment.deployUrl) {
-        console.log('  ' + c.dim('URL:     ') + c.url(deployment.deployUrl));
-      }
-      if (deployment.completedAt) {
-        console.log('  ' + c.dim('Finished:') + ' ' + fmtDate(deployment.completedAt));
-      }
-      if (deployment.error) {
-        console.log('  ' + c.dim('Error:   ') + c.error(deployment.error));
+      for (const d of deployments) {
+        console.log();
+        printDeployment(d);
       }
       console.log();
 

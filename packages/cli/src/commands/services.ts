@@ -22,7 +22,9 @@ export function registerServices(program: Command): void {
       const s = opts.json ? null : spin('Fetching services…');
       try {
         const result   = await client.services.list(opts.env);
-        const services = Array.isArray(result) ? result : result.data ?? [];
+        // The API ignores an environmentId outside your org and returns every service,
+        // so filter here too.
+        const services = (result.data ?? []).filter(svc => !opts.env || svc.environmentId === opts.env);
 
         if (opts.json) jsonOut(services);
 
@@ -109,7 +111,7 @@ export function registerServices(program: Command): void {
 
       try {
         const result = await client.services.listHealthChecks(id, { limit });
-        const checks = Array.isArray(result) ? result : result.data ?? [];
+        const checks = (result.data ?? []).filter(hc => hc.serviceId === id);
 
         if (opts.json) jsonOut(checks);
 

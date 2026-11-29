@@ -11,7 +11,7 @@ export function registerProjects(program: Command): void {
   cmd
     .command('list')
     .description('List projects')
-    .option('--org <orgId>',   'Filter by organization ID')
+    .option('--org <orgId>',   'Ignored: lists the projects of the org your token belongs to')
     .option('--limit <n>',     'Number of results', '25')
     .option('--token <token>', 'API token (overrides config/env)')
     .option('--url <url>',     'API base URL (overrides config/env)')
@@ -27,8 +27,8 @@ export function registerProjects(program: Command): void {
       const s = opts.json ? null : spin('Fetching projects…');
 
       try {
-        const result   = await client.services.listProjects({ orgId: opts.org, limit });
-        const projects = Array.isArray(result) ? result : result.data ?? [];
+        const result   = await client.services.listProjects({ limit });
+        const projects = result.data ?? [];
 
         if (opts.json) jsonOut(projects);
 
@@ -96,7 +96,7 @@ export function registerProjects(program: Command): void {
   cmd
     .command('create')
     .description('Create a new project')
-    .requiredOption('--org <orgId>',         'Organization ID')
+    .option('--org <orgId>',                  'Ignored: projects are created in the org your token belongs to')
     .requiredOption('--name <name>',          'Project name')
     .option('--description <desc>',           'Project description')
     .option('--repo <url>',                   'Repository URL')
@@ -105,7 +105,7 @@ export function registerProjects(program: Command): void {
     .option('--url <url>',                    'API base URL (overrides config/env)')
     .option('--json',                         'Output raw JSON')
     .action(async (opts: {
-      org: string;
+      org?: string;
       name: string;
       description?: string;
       repo?: string;
@@ -115,7 +115,6 @@ export function registerProjects(program: Command): void {
       json?: boolean;
     }) => {
       if (!opts.name.trim())  bail('--name cannot be empty');
-      if (!opts.org.trim())   bail('--org cannot be empty');
 
       let client: ReturnType<typeof buildClient>;
       try { client = buildClient({ token: opts.token, baseUrl: opts.url }); }
@@ -124,7 +123,6 @@ export function registerProjects(program: Command): void {
       const s = opts.json ? null : spin('Creating project…');
       try {
         const project = await client.services.createProject({
-          orgId:         opts.org.trim(),
           name:          opts.name.trim(),
           description:   opts.description,
           repoUrl:       opts.repo,

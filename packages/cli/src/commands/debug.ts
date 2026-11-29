@@ -19,7 +19,14 @@
 
 import type { Command } from 'commander';
 import readline from 'readline';
-import { buildClient } from '../lib/client.js';
+import { rawRequest } from '../lib/client.js';
+import type { AW3Config } from '../lib/config.js';
+
+/** Minimal HTTP surface used below (the SDK client has no generic get/post). */
+type Api = {
+  get: (path: string) => Promise<any>;
+  post: (path: string, body?: unknown) => Promise<any>;
+};
 
 type DebugOptions = {
   metrics?: boolean;
@@ -68,11 +75,14 @@ export function registerDebug(program: Command): void {
     .option('--token <token>', 'API token (overrides config/env)')
     .option('--url <url>', 'API base URL (overrides config/env)')
     .action(async (serviceId: string, opts: DebugOptions) => {
-      const overrides: { token?: string; baseUrl?: string } = {};
+      const overrides: Partial<AW3Config> = {};
       if (opts.token) overrides.token = opts.token;
       if (opts.url) overrides.baseUrl = opts.url;
 
-      const client = buildClient(overrides);
+      const client: Api = {
+        get:  (path) => rawRequest<any>('GET', path, overrides),
+        post: (path, body) => rawRequest<any>('POST', path, overrides, body ?? {}),
+      };
 
       // Non-interactive modes
       if (opts.metrics) {
@@ -97,7 +107,7 @@ export function registerDebug(program: Command): void {
     });
 }
 
-async function runInteractiveTUI(client: any, serviceId: string): Promise<void> {
+async function runInteractiveTUI(client: Api, serviceId: string): Promise<void> {
   console.clear();
   console.log(`AW3 Debug Session — Service: ${serviceId}`);
   console.log('─'.repeat(55));
@@ -160,11 +170,13 @@ async function runInteractiveTUI(client: any, serviceId: string): Promise<void> 
   });
 }
 
-async function tailLogs(client: any, serviceId: string): Promise<void> {
+async function tailLogs(client: Api, serviceId: string): Promise<void> {
   console.log(`\nFetching logs for ${serviceId}...\n`);
   try {
-    const result = await (client as any).get(`/services/${serviceId}/logs?lines=50`);
-    const logs = result.logs ?? result.data ?? [];
+    // No per-service log route: the debug summary carries the tail of the latest build log.
+    const result = await client.get(`/debug/${serviceId}/summary`);
+    const logs = result.logs ?? [];
+    if (Array.isArray(logs) && logs.length === 0) console.log('(no stored deployment logs)');
     if (Array.isArray(logs)) {
       for (const log of logs) {
         const ts = log.timestamp ? new Date(log.timestamp).toISOString() : '';
@@ -179,17 +191,19 @@ async function tailLogs(client: any, serviceId: string): Promise<void> {
   }
 }
 
-async function showHealth(client: any, serviceId: string): Promise<void> {
+async function showHealth(client: Api, serviceId: string): Promise<void> {
   console.log(`\nHealth checks for ${serviceId}...\n`);
   try {
-    const result = await (client as any).get(`/debug/${serviceId}/summary`);
+    const result = await client.get(`/debug/${serviceId}/summary`);
     const health = result.health ?? result.healthChecks ?? [];
     console.log('Health Check Results:');
     console.log('─'.repeat(50));
     if (Array.isArray(health)) {
+      if (health.length === 0) console.log('  (no health checks recorded)');
       for (const h of health) {
         const status = h.status === 'healthy' ? '✓' : h.status === 'degraded' ? '~' : '✗';
-        console.log(`  ${status} ${h.name ?? h.endpoint ?? 'check'}: ${h.status} (${h.latencyMs ?? '?'}ms)`);
+        const when = h.checkedAt ? new Date(h.checkedAt).toLocaleString() : '';
+        console.log(`  ${status} target ${String(h.providerTargetId ?? '?').slice(0, 8)}: ${h.status} (${h.latencyMs ?? '?'}ms${h.statusCode ? `, HTTP ${h.statusCode}` : ''}) ${when}`);
       }
     } else {
       console.log(JSON.stringify(health, null, 2));
@@ -200,10 +214,10 @@ async function showHealth(client: any, serviceId: string): Promise<void> {
   }
 }
 
-async function showMetrics(client: any, serviceId: string): Promise<void> {
+async function showMetrics(client: Api, serviceId: string): Promise<void> {
   console.log(`\nMetrics for ${serviceId}...\n`);
   try {
-    const result = await (client as any).get(`/debug/${serviceId}/metrics`);
+    const result = await client.get(`/debug/${serviceId}/metrics`);
     const metrics = result.metrics ?? result;
     console.log('Current Metrics:');
     console.log('─'.repeat(50));
@@ -223,20 +237,20 @@ async function showMetrics(client: any, serviceId: string): Promise<void> {
   }
 }
 
-async function showRecentDeployments(client: any, serviceId: string): Promise<void> {
+async function showRecentDeployments(client: Api, serviceId: string): Promise<void> {
   console.log(`\nRecent deployments for ${serviceId}...\n`);
   try {
-    const result = await (client as any).get(`/deployments?serviceId=${serviceId}&take=10`);
+    const result = await client.get(`/deployments?serviceId=${encodeURIComponent(serviceId)}&limit=10`);
     const deployments = result.deployments ?? result.data ?? [];
     console.log('Recent Deployments:');
     console.log('─'.repeat(70));
-    const header = 'ID'.padEnd(12) + 'Status'.padEnd(14) + 'Branch'.padEnd(22) + 'Created';
+    const header = 'ID'.padEnd(12) + 'Status'.padEnd(14) + 'Commit'.padEnd(22) + 'Created';
     console.log(header);
     console.log('─'.repeat(70));
     for (const d of deployments.slice(0, 10)) {
       const id = (d.id ?? '?').slice(0, 8);
       const status = (d.status ?? '?').padEnd(12);
-      const branch = (d.branch ?? d.commitBranch ?? '?').slice(0, 20).padEnd(20);
+      const branch = (d.commitSha ?? '—').slice(0, 8).padEnd(20);
       const created = d.createdAt ? new Date(d.createdAt).toLocaleString() : '?';
       console.log(`  ${id}    ${status}  ${branch}  ${created}`);
     }
@@ -246,36 +260,42 @@ async function showRecentDeployments(client: any, serviceId: string): Promise<vo
   }
 }
 
-async function showPolicyEvaluation(client: any, serviceId: string): Promise<void> {
+async function showPolicyEvaluation(client: Api, serviceId: string): Promise<void> {
   console.log(`\nPolicy evaluation for ${serviceId}...\n`);
   try {
-    const result = await (client as any).post('/internal/policy/evaluate', {
-      serviceId,
-      action: 'deploy',
-    });
+    // POST /policies/evaluate needs the provider + region being deployed to; use the
+    // service's active provider target from the debug summary.
+    const summary = await client.get(`/debug/${serviceId}/summary`);
+    const provider = summary.provider?.providerAccount?.provider;
+    const region = summary.provider?.region;
+    if (!provider || !region) {
+      console.log('No active provider target for this service — nothing to evaluate.');
+      console.log('');
+      return;
+    }
+    const result = await client.post('/policies/evaluate', { serviceId, provider, region });
     console.log('Policy Evaluation Result:');
     console.log('─'.repeat(50));
-    console.log(`  Decision: ${result.decision ?? (result.allowed ? 'ALLOW' : 'DENY')}`);
-    const reasons = result.reasons ?? result.violations ?? [];
-    if (reasons.length > 0) {
-      console.log('  Reasons:');
-      for (const r of reasons) {
-        console.log(`    - ${r}`);
+    console.log(`  Target:   ${provider} / ${region}`);
+    console.log(`  Decision: ${result.allowed ? 'ALLOW' : 'DENY'}`);
+    const violations = result.violations ?? [];
+    if (violations.length > 0) {
+      console.log('  Violations:');
+      for (const v of violations) {
+        console.log(`    - ${typeof v === 'string' ? v : v.message ?? v.rule ?? JSON.stringify(v)}`);
       }
     }
-    if (result.approvalRequired) {
-      console.log('  Approval required: YES');
-    }
+    if (result.message) console.log(`  ${result.message}`);
     console.log('');
   } catch (err: any) {
     console.error(`Failed to evaluate policies: ${err.message}`);
   }
 }
 
-async function showFullSummary(client: any, serviceId: string): Promise<void> {
+async function showFullSummary(client: Api, serviceId: string): Promise<void> {
   console.log(`\nFull diagnostic summary for ${serviceId}...\n`);
   try {
-    const result = await (client as any).get(`/debug/${serviceId}/summary`);
+    const result = await client.get(`/debug/${serviceId}/summary`);
     console.log('Service Summary:');
     console.log('─'.repeat(60));
     console.log(JSON.stringify(result, null, 2));
@@ -285,10 +305,10 @@ async function showFullSummary(client: any, serviceId: string): Promise<void> {
   }
 }
 
-async function execCommand(client: any, serviceId: string, command: string): Promise<void> {
+async function execCommand(client: Api, serviceId: string, command: string): Promise<void> {
   console.log(`\nExecuting: ${command}\n`);
   try {
-    const result = await (client as any).post(`/debug/${serviceId}/exec`, { command });
+    const result = await client.post(`/debug/${serviceId}/exec`, { command });
     console.log('Output:');
     console.log('─'.repeat(50));
     console.log(result.output ?? result.stdout ?? JSON.stringify(result, null, 2));
@@ -303,7 +323,7 @@ async function execCommand(client: any, serviceId: string, command: string): Pro
   }
 }
 
-async function promptAndExec(client: any, serviceId: string, rl: readline.Interface): Promise<void> {
+async function promptAndExec(client: Api, serviceId: string, rl: readline.Interface): Promise<void> {
   return new Promise((resolve) => {
     rl.question('\nCommand to execute: ', async (cmd) => {
       await execCommand(client, serviceId, cmd);

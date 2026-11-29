@@ -34,8 +34,8 @@ export function registerDomains(program: Command): void {
             c.id(d.id.slice(0, 8)),
             c.bold(d.hostname),
             sslColor(d.sslStatus),
-            d.isVerified ? c.success('yes') : c.warn('no'),
-            d.expiresAt ? fmtDate(d.expiresAt) : c.dim('—'),
+            d.verifiedAt ? c.success('yes') : c.warn('no'),
+            d.certExpiresAt ? fmtDate(d.certExpiresAt) : c.dim('—'),
           ]),
         );
         console.log();
@@ -69,17 +69,17 @@ export function registerDomains(program: Command): void {
         console.log('  ' + c.dim('ID:          ') + c.id(domain.id));
         console.log('  ' + c.dim('Hostname:    ') + c.bold(domain.hostname));
         console.log('  ' + c.dim('SSL Status:  ') + sslColor(domain.sslStatus));
-        console.log('  ' + c.dim('Verified:    ') + (domain.isVerified ? c.success('yes') : c.warn('no')));
+        console.log('  ' + c.dim('Verified:    ') + (domain.verifiedAt ? c.success('yes') : c.warn('no')));
         if (domain.routingMode) {
           console.log('  ' + c.dim('Routing:     ') + domain.routingMode);
         }
         if (domain.tlsMinVersion) {
           console.log('  ' + c.dim('TLS min:     ') + domain.tlsMinVersion);
         }
-        if (domain.expiresAt) {
-          console.log('  ' + c.dim('Expires:     ') + fmtDate(domain.expiresAt));
+        if (domain.certExpiresAt) {
+          console.log('  ' + c.dim('Expires:     ') + fmtDate(domain.certExpiresAt));
         }
-        console.log('  ' + c.dim('Updated:     ') + fmtDate(domain.updatedAt));
+        console.log('  ' + c.dim('Created:     ') + fmtDate(domain.createdAt));
         console.log();
       } catch (err) {
         s?.fail(c.error('Failed'));
@@ -118,9 +118,12 @@ export function registerDomains(program: Command): void {
         console.log();
         console.log('  ' + c.dim('ID:       ') + c.id(domain.id));
         console.log('  ' + c.dim('SSL:      ') + sslColor(domain.sslStatus));
-        console.log('  ' + c.dim('Verified: ') + (domain.isVerified ? c.success('yes') : c.warn('pending')));
+        console.log('  ' + c.dim('Verified: ') + (domain.verifiedAt ? c.success('yes') : c.warn('pending')));
+        if (domain.dnsVerificationRecord) {
+          console.log('  ' + c.dim('DNS TXT:  ') + domain.dnsVerificationRecord);
+        }
         console.log();
-        if (!domain.isVerified) {
+        if (!domain.verifiedAt) {
           console.log(c.dim(`  Run \`aw3 domains verify ${domain.id}\` to check DNS verification status.`));
           console.log();
         }
@@ -183,8 +186,15 @@ export function registerDomains(program: Command): void {
         } else {
           s?.warn(c.warn('Not yet verified'));
           console.log();
-          console.log('  Add this TXT record to your DNS:');
-          console.log('  ' + c.bold(result.txtRecord));
+          if (result.txtRecord) {
+            console.log('  Add this TXT record to your DNS:');
+            console.log('  ' + c.bold(result.txtRecord));
+          } else {
+            console.log(c.dim(`  No TXT record yet — run \`aw3 domains ssl ${id}\` to start verification.`));
+          }
+          for (const step of result.steps ?? []) {
+            console.log(c.dim(`  ${step.step}. ${step.title}: `) + step.status);
+          }
         }
         console.log();
       } catch (err) {
@@ -213,6 +223,10 @@ export function registerDomains(program: Command): void {
         if (opts.json) jsonOut(result);
 
         s?.succeed(c.success(`SSL status: ${sslColor(result.status)}`));
+        if (result.dnsVerificationRecord) {
+          console.log('  Add this TXT record to your DNS, then run ' + c.bold(`aw3 domains verify ${id}`) + ':');
+          console.log('  ' + c.bold(result.dnsVerificationRecord));
+        }
         console.log();
       } catch (err) {
         s?.fail(c.error('Failed'));
@@ -254,7 +268,7 @@ export function registerDomains(program: Command): void {
             c.id(d.id.slice(0, 8)),
             c.bold(d.hostname),
             sslColor(d.sslStatus),
-            d.expiresAt ? fmtDate(d.expiresAt) : c.dim('—'),
+            d.certExpiresAt ? fmtDate(d.certExpiresAt) : c.dim('—'),
           ]),
         );
         console.log();

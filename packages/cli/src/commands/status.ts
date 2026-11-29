@@ -43,8 +43,9 @@ export function registerStatus(program: Command): void {
           jsonOut(result);
         }
 
-        const deployments = Array.isArray(result) ? result : (result?.data ?? []);
-        const hasMore     = Array.isArray(result) ? false : (result?.hasMore ?? false);
+        // An unknown serviceId is ignored by the API (it returns all deployments).
+        const deployments = (result.data ?? []).filter(d => !opts.service || d.serviceId === opts.service);
+        const hasMore     = result.hasMore ?? false;
 
         console.log();
         if (opts.service) {

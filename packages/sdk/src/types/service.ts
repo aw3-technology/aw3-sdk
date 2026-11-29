@@ -5,8 +5,8 @@ export interface Org {
   name: string;
   slug: string;
   plan: OrgPlan;
-  billingEmail?: string;
-  customSubdomain?: string;
+  billingEmail?: string | null;
+  customSubdomain?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -40,6 +40,8 @@ export interface Service {
   startCommand?: string;
   rootDirectory?: string;
   deployUrl?: string;
+  /** Derived from the latest health check: healthy | degraded | unhealthy | unknown. */
+  status?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -56,27 +58,39 @@ export interface HealthCheck {
   checkedAt: string;
 }
 
-export type SslStatus = 'pending' | 'active' | 'expiring' | 'expired' | 'failed';
+export type SslStatus = 'pending' | 'provisioning' | 'active' | 'expiring' | 'expired' | 'failed';
 
 export interface Domain {
   id: string;
-  orgId: string;
+  serviceId: string;
   hostname: string;
+  isWildcard?: boolean;
   sslStatus: SslStatus;
-  isVerified: boolean;
+  certProvider?: string;
+  certProvisionedAt?: string;
+  /** Certificate expiry. */
+  certExpiresAt?: string;
+  /** Set once DNS ownership is verified; null while pending. */
+  verifiedAt?: string | null;
+  dnsVerificationRecord?: string;
   tlsMinVersion?: string;
   routingMode?: string;
-  expiresAt?: string;
+  /** GET /domains/:id only. */
+  daysUntilExpiry?: number | null;
   createdAt: string;
-  updatedAt: string;
 }
 
 export interface CreateDomainOptions {
   hostname: string;
   serviceId: string;
+  routingMode?: 'round-robin' | 'weighted' | 'geo' | 'failover';
+  certProvider?: 'lets-encrypt' | 'acm' | 'custom';
+  tlsMinVersion?: 'TLS1.2' | 'TLS1.3';
 }
 
 export interface DomainVerification {
+  domain?: string;
   txtRecord: string;
   verified: boolean;
+  steps?: Array<{ step: number; title: string; status: string; record?: string | null; description?: string }>;
 }

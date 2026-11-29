@@ -3,7 +3,7 @@ export interface AW3ClientOptions {
   token: string;
   /** Request timeout in milliseconds, default 30000 */
   timeoutMs?: number;
-  /** Max retries on 5xx and network errors, default 3 */
+  /** Max retries on 5xx and network errors for GET/HEAD/PUT/DELETE (POST/PATCH are never retried), default 3 */
   maxRetries?: number;
 }
 

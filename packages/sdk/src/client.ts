@@ -75,7 +75,10 @@ export class AW3Client {
     }
 
     let lastErr: unknown;
-    const attempts = this.maxRetries + 1;
+    // Only retry idempotent methods: a retried POST /deployments after a 5xx or a
+    // dropped connection can start a second deployment.
+    const idempotent = method === 'GET' || method === 'HEAD' || method === 'PUT' || method === 'DELETE';
+    const attempts = idempotent ? this.maxRetries + 1 : 1;
 
     for (let attempt = 0; attempt < attempts; attempt++) {
       try {
@@ -111,6 +114,10 @@ export class AW3Client {
           throw lastErr;
         }
 
+        // DELETE (and some POST) routes answer 204 No Content.
+        if (res.status === 204 || res.headers.get('content-length') === '0') {
+          return undefined as T;
+        }
         try {
           return await res.json() as T;
         } catch {

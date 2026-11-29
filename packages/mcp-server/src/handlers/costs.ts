@@ -8,12 +8,11 @@ export const handlers: HandlerMap = {
     sdk.costs.getSummary({
       from: a.from as string,
       to: a.to as string,
-      serviceId: a.serviceId as string,
     }),
 
   get_cost_breakdown: ({ sdk }, a) =>
     sdk.costs.getBreakdown({
-      groupBy: a.groupBy as 'provider' | 'category' | 'service' | 'region',
+      groupBy: a.groupBy as 'provider' | 'category' | 'service' | 'project' | 'environment',
       from: a.from as string,
       to: a.to as string,
     }),

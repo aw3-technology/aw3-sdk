@@ -1,16 +1,24 @@
 export { AW3Client } from './client.js';
 export { AW3Error } from './error.js';
+export { getDeploymentIds } from './utils.js';
 
 export type {
   AW3ClientOptions,
   AW3ErrorCode,
   BlueGreenOptions,
   CanaryOptions,
-  CanaryOptions as CanaryAdvanceResult,
+  CanaryAdvanceResult,
+  CanaryDeployResult,
+  BlueGreenDeployResult,
+  BlueGreenPromoteResult,
+  CanaryRollbackResult,
+  TrafficWeightsResult,
+  CanaryTargets,
   CloudProvider,
   CostBreakdown,
   CostRecord,
   CostSummary,
+  CostBreakdownDimension,
   CreateDomainOptions,
   CreateProviderOptions,
   CreateSecretOptions,
@@ -19,6 +27,8 @@ export type {
   DeploymentStrategy,
   DeployOptions,
   DeployResult,
+  DeployIntentResult,
+  DeployTargetOutcome,
   Domain,
   DomainVerification,
   Environment,

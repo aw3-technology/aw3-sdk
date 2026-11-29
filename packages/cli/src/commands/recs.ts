@@ -39,7 +39,7 @@ export function registerRecs(program: Command): void {
       const s = opts.json ? null : spin('Fetching recommendations…');
       try {
         const result = await client.deployments.listRecommendations(opts.project);
-        const recs   = Array.isArray(result) ? result : result.data ?? [];
+        const recs   = result.data ?? [];
 
         if (opts.json) jsonOut(recs);
 

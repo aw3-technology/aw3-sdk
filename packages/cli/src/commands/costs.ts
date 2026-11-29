@@ -1,4 +1,5 @@
 import { Command } from 'commander';
+import type { CostBreakdownDimension } from '@aw3/sdk';
 import { buildClient } from '../lib/client.js';
 import { spin, c, printTable, fmtDateShort, fmtMoney, fmtPct, bail, jsonOut } from '../lib/ui.js';
 
@@ -12,14 +13,12 @@ export function registerCosts(program: Command): void {
     .description('Show cost summary by provider and category')
     .option('--from <date>',      'Period start (ISO date, e.g. 2026-01-01)')
     .option('--to <date>',        'Period end (ISO date)')
-    .option('--service <id>',     'Filter by service ID')
     .option('--token <token>',    'API token (overrides config/env)')
     .option('--url <url>',        'API base URL (overrides config/env)')
     .option('--json',             'Output raw JSON')
     .action(async (opts: {
       from?: string;
       to?: string;
-      service?: string;
       token?: string;
       url?: string;
       json?: boolean;
@@ -30,11 +29,7 @@ export function registerCosts(program: Command): void {
 
       const s = opts.json ? null : spin('Fetching cost summary…');
       try {
-        const summary = await client.costs.getSummary({
-          from:      opts.from,
-          to:        opts.to,
-          serviceId: opts.service,
-        });
+        const summary = await client.costs.getSummary({ from: opts.from, to: opts.to });
 
         if (opts.json) jsonOut(summary);
 
@@ -42,8 +37,11 @@ export function registerCosts(program: Command): void {
         console.log();
         console.log(
           '  ' + c.bold('Total:  ') + c.success(fmtMoney(summary.totalAmount, summary.currency)) +
-          c.dim(`  (${fmtDateShort(summary.periodStart)} – ${fmtDateShort(summary.periodEnd)})`),
+          c.dim(summary.periodStart || summary.periodEnd
+            ? `  (${fmtDateShort(summary.periodStart)} – ${fmtDateShort(summary.periodEnd)})`
+            : '  (all time)'),
         );
+        if (summary.warning) console.log('  ' + c.warn(summary.warning));
         console.log();
 
         const safePct = (amount: number): string =>
@@ -91,7 +89,7 @@ export function registerCosts(program: Command): void {
   cmd
     .command('breakdown')
     .description('Show cost breakdown grouped by a dimension')
-    .option('--group-by <dim>',  'Group by: provider | category | service | region', 'provider')
+    .option('--group-by <dim>',  'Group by: provider | category | service | project | environment', 'provider')
     .option('--from <date>',     'Period start (ISO date)')
     .option('--to <date>',       'Period end (ISO date)')
     .option('--token <token>',   'API token (overrides config/env)')
@@ -105,7 +103,7 @@ export function registerCosts(program: Command): void {
       url?: string;
       json?: boolean;
     }) => {
-      const validDims = ['provider', 'category', 'service', 'region'];
+      const validDims = ['provider', 'category', 'service', 'project', 'environment'];
       if (!validDims.includes(opts.groupBy)) {
         bail(`--group-by must be one of: ${validDims.join(', ')}`);
       }
@@ -117,7 +115,7 @@ export function registerCosts(program: Command): void {
       const s = opts.json ? null : spin('Fetching cost breakdown…');
       try {
         const breakdown = await client.costs.getBreakdown({
-          groupBy: opts.groupBy as 'provider' | 'category' | 'service' | 'region',
+          groupBy: opts.groupBy as CostBreakdownDimension,
           from:    opts.from,
           to:      opts.to,
         });
@@ -128,7 +126,9 @@ export function registerCosts(program: Command): void {
         console.log();
         console.log(
           '  ' + c.bold('Total: ') + c.success(fmtMoney(breakdown.total, breakdown.rows[0]?.currency ?? 'USD')) +
-          c.dim(`  (${fmtDateShort(breakdown.periodStart)} – ${fmtDateShort(breakdown.periodEnd)})`),
+          c.dim(breakdown.periodStart || breakdown.periodEnd
+            ? `  (${fmtDateShort(breakdown.periodStart)} – ${fmtDateShort(breakdown.periodEnd)})`
+            : '  (all time)'),
         );
         console.log();
 

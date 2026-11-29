@@ -19,8 +19,10 @@ export const trafficTools: Tool[] = [
       type: 'object',
       properties: {
         serviceId: { type: 'string', description: 'Service ID with active canary.' },
+        canaryTargetId: { type: 'string', description: 'Provider target ID receiving canary traffic.' },
+        stableTargetId: { type: 'string', description: 'Provider target ID serving stable traffic.' },
       },
-      required: ['serviceId'],
+      required: ['serviceId', 'canaryTargetId', 'stableTargetId'],
     },
   },
   {
@@ -30,8 +32,10 @@ export const trafficTools: Tool[] = [
       type: 'object',
       properties: {
         serviceId: { type: 'string', description: 'Service ID.' },
+        canaryTargetId: { type: 'string', description: 'Provider target ID receiving canary traffic.' },
+        stableTargetId: { type: 'string', description: 'Provider target ID serving stable traffic.' },
       },
-      required: ['serviceId'],
+      required: ['serviceId', 'canaryTargetId', 'stableTargetId'],
     },
   },
   {

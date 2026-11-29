@@ -2,7 +2,10 @@ import type { LogEntry } from './types/common.js';
 
 /** Shared terminal-status check (normalized to uppercase). */
 const TERMINAL_STATUSES = new Set([
-  'RUNNING', 'FAILED', 'CANCELLED', 'ROLLED_BACK', 'COMPLETED', 'SUCCESS',
+  // API statuses (lowercase in responses): active | failed | cancelled | rollback
+  'ACTIVE', 'FAILED', 'CANCELLED', 'ROLLBACK', 'ERROR',
+  // legacy aliases
+  'RUNNING', 'ROLLED_BACK', 'COMPLETED', 'SUCCESS',
 ]);
 const isTerminal = (s: string) => TERMINAL_STATUSES.has(s.toUpperCase());
 
@@ -68,7 +71,16 @@ export async function streamDeploymentLogs(
           const data = line.slice(5).replace(/^ /, '').trim();
           if (data === '[DONE]') return;
           try {
-            const entry = JSON.parse(data) as LogEntry;
+            const parsed = JSON.parse(data) as Partial<LogEntry> & { data?: unknown };
+            // Server frames are adapter log entries, or control frames like
+            // { event: 'timeout', data: '...' } with no level/message.
+            const entry: LogEntry = {
+              timestamp: parsed.timestamp ? String(parsed.timestamp) : new Date().toISOString(),
+              level: (parsed.level as LogEntry['level']) ?? 'info',
+              message: typeof parsed.message === 'string' ? parsed.message : String(parsed.data ?? data),
+              deploymentId,
+              ...(parsed.source ? { source: parsed.source } : {}),
+            };
             onLog(entry);
             // #71: normalize before checking terminal status
             if (isTerminal(entry.message)) return;

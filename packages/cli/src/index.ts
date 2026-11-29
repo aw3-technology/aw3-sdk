@@ -101,50 +101,14 @@ async function tryNaturalLanguage(): Promise<boolean> {
     return false; // Standard command, let Commander handle it
   }
 
-  // Treat as NL intent
+  // Not a command. The intent API needs a target service, so point at `aw3 intent`
+  // rather than sending text it will reject.
   const intentText = args.join(' ');
-  console.log(`[AW3] Natural language mode: "${intentText}"`);
-  console.log('[AW3] Sending to AI intent API...\n');
-
-  try {
-    const client = buildClient({});
-    const result = await (client as any).post('/deployments/intent', { intent: intentText });
-
-    console.log('AI Intent Analysis:');
-    console.log('─'.repeat(50));
-
-    if (result.plan) {
-      console.log('Execution plan:');
-      const plan = result.plan;
-      if (plan.action) console.log(`  Action:    ${plan.action}`);
-      if (plan.serviceId) console.log(`  Service:   ${plan.serviceId}`);
-      if (plan.environment) console.log(`  Env:       ${plan.environment}`);
-      if (plan.strategy) console.log(`  Strategy:  ${plan.strategy}`);
-      if (plan.canaryPercent) console.log(`  Canary:    ${plan.canaryPercent}%`);
-    }
-
-    if (result.description) {
-      console.log(`\nPlan: ${result.description}`);
-    }
-
-    if (result.deploymentId) {
-      console.log(`\nDeployment started: ${result.deploymentId}`);
-      console.log(`Track with: aw3 status --service ${result.serviceId ?? '<serviceId>'}`);
-    } else if (result.executed === false) {
-      console.log('\nPlan generated (dry run). Pass --execute to apply.');
-    } else {
-      console.log('\nResponse:', JSON.stringify(result, null, 2));
-    }
-
-    return true;
-  } catch (err: any) {
-    if (err.message?.includes('auth') || err.message?.includes('401')) {
-      console.error('[AW3] Not authenticated. Run: aw3 login');
-    } else {
-      console.error(`[AW3] Intent failed: ${err.message}`);
-    }
-    process.exit(1);
-  }
+  console.error(`[AW3] "${firstArg}" is not a command. Run \`aw3 --help\` for the list.`);
+  console.error('[AW3] To deploy from a plain-English description, name the service:');
+  console.error(`      aw3 intent ${JSON.stringify(intentText)} --service <serviceId>`);
+  console.error('      (find IDs with `aw3 services list`)');
+  process.exit(1);
 }
 
 async function main() {
@@ -158,9 +122,7 @@ async function main() {
     .name('aw3')
     .description(
       'AW3 multi-cloud deployment control plane CLI\n\n' +
-      'Natural language mode: If your first argument is not a known command,\n' +
-      'it\'s sent to the AI intent API automatically.\n\n' +
-      'Example: aw3 "deploy main to production with blue-green"'
+      'Plain-English deploys: aw3 intent "deploy main with blue-green" --service <serviceId>'
     )
     .version('1.0.0')
     .addHelpText('after', `
@@ -169,10 +131,11 @@ Examples:
   $ aw3 manifest init                          # create aw3.yaml
   $ aw3 manifest                               # deploy from aw3.yaml
   $ aw3 manifest --dry-run                     # preview deployment plan
-  $ aw3 deploy --service my-api --commit abc123
-  $ aw3 logs --service my-api --follow
-  $ aw3 rollback --service my-api
-  $ aw3 status --all
+  $ aw3 services list                         # find service IDs
+  $ aw3 deploy --service <serviceId> --commit abc123
+  $ aw3 logs --deployment <deploymentId> --follow
+  $ aw3 rollback --deployment <deploymentId>
+  $ aw3 status --service <serviceId>
   $ aw3 pipelines run pipe-abc123              # trigger a pipeline
   $ aw3 builds list --service my-api           # view CI builds
   $ aw3 alerts list                            # view alert rules

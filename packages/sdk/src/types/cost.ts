@@ -23,12 +23,18 @@ export interface CostRecord {
 }
 
 export interface CostSummary {
+  /** Total in USD. */
   totalAmount: number;
   currency: string;
-  periodStart: string;
-  periodEnd: string;
+  /** Echo of the requested `from`; undefined when unbounded. */
+  periodStart?: string;
+  /** Echo of the requested `to`; undefined when unbounded. */
+  periodEnd?: string;
+  /** True when the API capped the records it aggregated. */
+  truncated?: boolean;
+  warning?: string;
   byProvider: Record<string, number>;
-  byCategory: Record<CostCategory, number>;
+  byCategory: Partial<Record<CostCategory, number>> & Record<string, number>;
 }
 
 export interface CostBreakdown {
@@ -39,7 +45,9 @@ export interface CostBreakdown {
     currency: string;
     pct: number;
   }>;
-  periodStart: string;
-  periodEnd: string;
+  periodStart?: string;
+  periodEnd?: string;
   total: number;
 }
+
+export type CostBreakdownDimension = 'provider' | 'category' | 'service' | 'project' | 'environment';

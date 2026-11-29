@@ -1,5 +1,6 @@
 import type { Org, Project, Environment, Service, HealthCheck, Domain, CreateDomainOptions, DomainVerification } from '../types/service.js';
 import type { PaginatedResult } from '../types/common.js';
+import { toPage, unwrapData } from '../utils.js';
 
 type RequestFn = <T>(
   method: string,
@@ -14,10 +15,10 @@ export class ServiceResource {
   // ── Orgs ────────────────────────────────────────────────────────────────────
 
   async listOrgs(options?: { cursor?: string; limit?: number }): Promise<PaginatedResult<Org>> {
-    return this.req<PaginatedResult<Org>>('GET', '/orgs', undefined, {
+    return toPage<Org>(await this.req<unknown>('GET', '/orgs', undefined, {
       cursor: options?.cursor,
       limit: options?.limit,
-    });
+    }));
   }
 
   async getOrg(orgId: string): Promise<Org> {
@@ -31,11 +32,11 @@ export class ServiceResource {
     cursor?: string;
     limit?: number;
   }): Promise<PaginatedResult<Project>> {
-    return this.req<PaginatedResult<Project>>('GET', '/projects', undefined, {
-      orgId: options?.orgId,
+    // Projects are always scoped to the caller's org; `orgId` is ignored by the API.
+    return toPage<Project>(await this.req<unknown>('GET', '/projects', undefined, {
       cursor: options?.cursor,
       limit: options?.limit,
-    });
+    }));
   }
 
   async getProject(projectId: string): Promise<Project> {
@@ -43,13 +44,15 @@ export class ServiceResource {
   }
 
   async createProject(options: {
-    orgId: string;
+    /** Ignored by the API: projects are created in the token's org. */
+    orgId?: string;
     name: string;
     description?: string;
     repoUrl?: string;
     defaultBranch?: string;
   }): Promise<Project> {
-    return this.req<Project>('POST', '/projects', options);
+    const { orgId: _orgId, ...body } = options;
+    return this.req<Project>('POST', '/projects', body);
   }
 
   async deleteProject(projectId: string): Promise<void> {
@@ -59,21 +62,22 @@ export class ServiceResource {
   // ── Environments ─────────────────────────────────────────────────────────────
 
   async listEnvironments(projectId: string): Promise<PaginatedResult<Environment>> {
-    return this.req<PaginatedResult<Environment>>('GET', '/environments', undefined, { projectId });
+    return toPage<Environment>(await this.req<unknown>('GET', '/environments', undefined, { projectId }));
   }
 
   async getEnvironment(environmentId: string): Promise<Environment> {
-    return this.req<Environment>('GET', `/environments/${environmentId}`);
+    return unwrapData<Environment>(await this.req<unknown>('GET', `/environments/${environmentId}`));
   }
 
   // ── Services ─────────────────────────────────────────────────────────────────
 
   async list(environmentId?: string): Promise<PaginatedResult<Service>> {
-    return this.req<PaginatedResult<Service>>('GET', '/services', undefined, { environmentId });
+    return toPage<Service>(await this.req<unknown>('GET', '/services', undefined, { environmentId }));
   }
 
   async get(id: string): Promise<Service> {
-    return this.req<Service>('GET', `/services/${id}`);
+    // GET /services/:id answers `{ data: service }`.
+    return unwrapData<Service>(await this.req<unknown>('GET', `/services/${id}`));
   }
 
   // ── Health checks ────────────────────────────────────────────────────────────
@@ -82,11 +86,11 @@ export class ServiceResource {
     limit?: number;
     cursor?: string;
   }): Promise<PaginatedResult<HealthCheck>> {
-    return this.req<PaginatedResult<HealthCheck>>('GET', '/health', undefined, {
+    // GET /health supports serviceId + limit (no cursor pagination).
+    return toPage<HealthCheck>(await this.req<unknown>('GET', '/health', undefined, {
       serviceId,
       limit: options?.limit,
-      cursor: options?.cursor,
-    });
+    }));
   }
 
   // ── Domains ──────────────────────────────────────────────────────────────────
@@ -108,12 +112,39 @@ export class ServiceResource {
     await this.req<void>('DELETE', `/domains/${id}`);
   }
 
+  /**
+   * DNS verification status for a domain. Wraps GET /domains/:id/dns-verification,
+   * which returns step-by-step setup instructions; `verified` and `txtRecord` are
+   * derived from those steps.
+   */
   async checkDnsVerification(id: string): Promise<DomainVerification> {
-    return this.req<DomainVerification>('GET', `/domains/${id}/dns-verification`);
+    const raw = await this.req<{
+      domain: string;
+      isWildcard: boolean;
+      steps: Array<{ step: number; title: string; status: string; record?: string | null; description?: string }>;
+    }>('GET', `/domains/${id}/dns-verification`);
+    const steps = raw?.steps ?? [];
+    const txtStep = steps.find((st) => st.step === 1);
+    const verifyStep = steps.find((st) => st.step === 3);
+    return {
+      domain: raw?.domain,
+      verified: verifyStep?.status === 'complete',
+      txtRecord: txtStep?.record ?? '',
+      steps,
+    };
   }
 
-  async provisionSsl(id: string): Promise<{ status: string }> {
-    return this.req<{ status: string }>('POST', `/domains/${id}/ssl/provision`);
+  /** Start SSL provisioning. The certificate is issued after DNS verification. */
+  async provisionSsl(id: string, options?: { certProvider?: 'lets-encrypt' | 'acm' | 'custom' }): Promise<{
+    status: string;
+    message?: string;
+    dnsVerificationRecord?: string;
+    domain?: Domain;
+  }> {
+    const raw = await this.req<{ message?: string; dnsVerificationRecord?: string; domain?: Domain }>(
+      'POST', `/domains/${id}/ssl/provision`, options ?? {},
+    );
+    return { ...raw, status: raw?.domain?.sslStatus ?? 'pending' };
   }
 
   async getExpiringDomains(): Promise<Domain[]> {

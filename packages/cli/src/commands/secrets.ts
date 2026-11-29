@@ -1,5 +1,4 @@
 import { Command } from 'commander';
-import { AW3Error } from '@aw3/sdk';
 import { buildClient } from '../lib/client.js';
 import { spin, c, printTable, fmtDateShort, bail, jsonOut } from '../lib/ui.js';
 
@@ -25,7 +24,9 @@ export function registerSecrets(program: Command): void {
 
       try {
         const res   = await client.secrets.list(opts.env);
-        const items = Array.isArray(res) ? res : res.data ?? [];
+        // GET /secrets falls back to every env in the org when environmentId is unknown,
+        // so keep only this environment's keys.
+        const items = (res.data ?? []).filter(sec => sec.environmentId === opts.env);
 
         if (opts.json) jsonOut(items);
 
@@ -64,7 +65,11 @@ export function registerSecrets(program: Command): void {
       const pairs = assignments.map((a) => {
         const eq = a.indexOf('=');
         if (eq === -1) bail(`Invalid assignment "${a}" — expected KEY=value`);
-        return { key: a.slice(0, eq), value: a.slice(eq + 1) };
+        const key = a.slice(0, eq);
+        if (!/^[A-Z_][A-Z0-9_]*$/.test(key)) {
+          bail(`Invalid key "${key}" — use uppercase letters, digits and underscores (e.g. DATABASE_URL)`);
+        }
+        return { key, value: a.slice(eq + 1) };
       });
 
       let client: ReturnType<typeof buildClient>;
@@ -77,33 +82,18 @@ export function registerSecrets(program: Command): void {
       for (const pair of pairs) {
         const s = opts.json ? null : spin(`Setting ${c.bold(pair.key)}…`);
         try {
-          // Try create first; if conflict, delete+recreate
-          try {
+          // Update in place when the key exists (PATCH needs member role; the old
+          // delete+recreate needed admin and lost the secret on a failed create).
+          const listRes  = await client.secrets.list(opts.env);
+          const existing = (listRes.data ?? []).find(sec => sec.key === pair.key && sec.environmentId === opts.env);
+          if (existing) {
+            await client.secrets.update(existing.id, { value: pair.value });
+            s?.succeed(c.success(`✓ Updated  ${pair.key}`));
+            results.push({ key: pair.key, status: 'updated' });
+          } else {
             await client.secrets.create(opts.env, { key: pair.key, value: pair.value });
             s?.succeed(c.success(`✓ Created  ${pair.key}`));
             results.push({ key: pair.key, status: 'created' });
-          } catch (createErr: unknown) {
-            const errStatusCode = (createErr as { statusCode?: number })?.statusCode;
-            const isConflict =
-              (createErr instanceof AW3Error && createErr.code === 'CONFLICT') ||
-              errStatusCode === 409;
-
-            if (isConflict) {
-              const listRes  = await client.secrets.list(opts.env);
-              const existing = (Array.isArray(listRes) ? listRes : listRes.data ?? [])
-                .find(sec => sec.key === pair.key);
-
-              if (existing) {
-                await client.secrets.delete(existing.id);
-                await client.secrets.create(opts.env, { key: pair.key, value: pair.value });
-                s?.succeed(c.success(`✓ Updated  ${pair.key}`));
-                results.push({ key: pair.key, status: 'updated' });
-              } else {
-                throw createErr;
-              }
-            } else {
-              throw createErr;
-            }
           }
         } catch (err: unknown) {
           s?.fail(c.error(`✗ Failed   ${pair.key}`));
@@ -139,8 +129,7 @@ export function registerSecrets(program: Command): void {
 
       try {
         const listRes  = await client.secrets.list(opts.env);
-        const existing = (Array.isArray(listRes) ? listRes : listRes.data ?? [])
-          .find(sec => sec.key === key);
+        const existing = (listRes.data ?? []).find(sec => sec.key === key && sec.environmentId === opts.env);
 
         if (!existing) {
           s?.fail(c.error(`Secret "${key}" not found`));

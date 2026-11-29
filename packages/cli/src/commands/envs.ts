@@ -22,7 +22,7 @@ export function registerEnvs(program: Command): void {
       const s = opts.json ? null : spin('Fetching environments…');
       try {
         const result = await client.services.listEnvironments(opts.project);
-        const envs   = Array.isArray(result) ? result : result.data ?? [];
+        const envs   = result.data ?? [];
 
         if (opts.json) jsonOut(envs);
 
