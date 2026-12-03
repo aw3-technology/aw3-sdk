@@ -32,6 +32,7 @@ export class AW3Client {
   private readonly token: string;
   private readonly timeoutMs: number;
   private readonly maxRetries: number;
+  private readonly fetchImpl: typeof fetch;
 
   readonly deployments: DeploymentResource;
   readonly services: ServiceResource;
@@ -45,6 +46,7 @@ export class AW3Client {
     this.token = options.token;
     this.timeoutMs = options.timeoutMs ?? 30_000;
     this.maxRetries = options.maxRetries ?? 3;
+    this.fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
 
     const req = this.request.bind(this);
     this.deployments = new DeploymentResource(req, { baseUrl: this.baseUrl, token: this.token });
@@ -82,7 +84,7 @@ export class AW3Client {
 
     for (let attempt = 0; attempt < attempts; attempt++) {
       try {
-        const res = await fetch(url, {
+        const res = await this.fetchImpl(url, {
           method,
           headers: {
             'Content-Type': 'application/json',

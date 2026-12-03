@@ -35,10 +35,10 @@ export async function rawRequest<T>(
 
   const res = await fetch(url, {
     method,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${config.token}`,
-    },
+    // Only declare a JSON body when there is one — Fastify rejects an empty body sent as application/json.
+    headers: body !== undefined
+      ? { 'Content-Type': 'application/json', Authorization: `Bearer ${config.token}` }
+      : { Authorization: `Bearer ${config.token}` },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 

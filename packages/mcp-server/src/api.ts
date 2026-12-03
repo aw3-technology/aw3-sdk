@@ -7,6 +7,8 @@ export class AW3Api {
   constructor(
     private readonly baseUrl: string,
     private readonly token: string,
+    /** Defaults to the global fetch; the hosted endpoint passes an in-process one. */
+    private readonly fetchImpl: typeof fetch = (input, init) => fetch(input, init),
   ) {}
 
   async get<T = unknown>(path: string, query?: Record<string, unknown>): Promise<T> {
@@ -46,12 +48,12 @@ export class AW3Api {
       if (qs) url += `?${qs}`;
     }
 
-    const res = await fetch(url, {
+    const res = await this.fetchImpl(url, {
       method,
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${this.token}`,
-      },
+      // Only declare a JSON body when there is one — Fastify rejects an empty body sent as application/json.
+      headers: body !== undefined
+        ? { 'Content-Type': 'application/json', Authorization: `Bearer ${this.token}` }
+        : { Authorization: `Bearer ${this.token}` },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(30_000),
     });

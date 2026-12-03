@@ -29,7 +29,7 @@ export const handlers: HandlerMap = {
     sdk.deployments.getLogs(a.deploymentId as string),
 
   get_deployment_diff: ({ api }, a) =>
-    api.get(`/deployment-diff/${a.deploymentId}`),
+    api.get('/deployments/compare', { deploymentIdA: a.deploymentIdA, deploymentIdB: a.deploymentIdB }),
 
   list_scheduled_deployments: ({ api }, a) =>
     api.get('/scheduled-deployments', { serviceId: a.serviceId }),
@@ -135,7 +135,7 @@ export const requiredArgs: RequiredArgsMap = {
   deploy_service: ['serviceId'],
   rollback_deployment: ['deploymentId'],
   get_deployment_logs: ['deploymentId'],
-  get_deployment_diff: ['deploymentId'],
+  get_deployment_diff: ['deploymentIdA', 'deploymentIdB'],
   create_scheduled_deployment: ['serviceId', 'scheduledAt'],
   cancel_scheduled_deployment: ['scheduledDeploymentId'],
   // Traffic

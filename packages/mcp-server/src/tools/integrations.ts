@@ -3,21 +3,8 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 export const integrationTools: Tool[] = [
   {
     name: 'list_integrations',
-    description: 'List all configured integrations (Slack, PagerDuty, Datadog, GitHub, etc.) with status.',
+    description: 'Show the connection status of each integration (Slack, Teams, Discord, PagerDuty, Opsgenie, Datadog, New Relic, GitLab, Bitbucket, Azure DevOps, Jenkins, issue tracker).',
     inputSchema: { type: 'object', properties: {}, required: [] },
-  },
-  {
-    name: 'send_notification',
-    description: 'Send a notification through a configured channel (Slack, Teams, Discord, email, webhook).',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        channel: { type: 'string', enum: ['slack', 'teams', 'discord', 'email', 'webhook'], description: 'Channel type.' },
-        message: { type: 'string', description: 'Notification message.' },
-        channelId: { type: 'string', description: 'Specific channel/room ID (optional, uses default if omitted).' },
-      },
-      required: ['channel', 'message'],
-    },
   },
   {
     name: 'list_webhooks',
@@ -112,29 +99,29 @@ export const featureFlagTools: Tool[] = [
 export const gitopsTools: Tool[] = [
   {
     name: 'get_drift_status',
-    description: 'Get drift detection status: lists any configuration drift between desired state and live infrastructure.',
+    description: 'List recent org-wide drift scan reports (drifted, missing and unmanaged resource counts) plus a summary.',
     inputSchema: {
       type: 'object',
       properties: {
-        serviceId: { type: 'string', description: 'Filter by service ID (optional).' },
+        limit: { type: 'number', description: 'Max reports (default 20, max 100).' },
       },
       required: [],
     },
   },
   {
     name: 'sync_drift',
-    description: 'Trigger a drift sync to reconcile live state with the desired state in Git.',
+    description: 'Reconcile all drifted/missing resources in a drift report back to the desired state (admin only).',
     inputSchema: {
       type: 'object',
       properties: {
-        serviceId: { type: 'string', description: 'Service ID to sync.' },
+        reportId: { type: 'string', description: 'Drift report ID (from get_drift_status).' },
       },
-      required: ['serviceId'],
+      required: ['reportId'],
     },
   },
   {
     name: 'list_gitops_connections',
-    description: 'List GitOps connections (GitHub, GitLab, Bitbucket, ADO) with sync status.',
+    description: 'List GitOps controller connections (Argo CD, Flux, Spinnaker) with their status.',
     inputSchema: { type: 'object', properties: {}, required: [] },
   },
 ];

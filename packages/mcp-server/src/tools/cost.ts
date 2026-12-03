@@ -89,10 +89,12 @@ export const costTools: Tool[] = [
   },
   {
     name: 'get_egress_analysis',
-    description: 'Get egress cost analysis with cross-provider transfer costs and optimization suggestions.',
+    description: 'Get unapplied egress cost recommendations (cross-provider transfer costs with potential savings), largest savings first.',
     inputSchema: {
       type: 'object',
-      properties: {},
+      properties: {
+        minSavings: { type: 'number', description: 'Only include recommendations saving more than this many USD/month (default 5).' },
+      },
       required: [],
     },
   },

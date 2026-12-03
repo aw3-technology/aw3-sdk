@@ -33,13 +33,13 @@ export const handlers: HandlerMap = {
     api.get('/costs/forecast', { projectId: a.projectId }),
 
   get_arbitrage_recommendations: ({ api }) =>
-    api.get('/arbitrage'),
+    api.get('/arbitrage/opportunities'),
 
   get_finops_maturity: ({ api }) =>
     api.get('/finops/maturity'),
 
-  get_egress_analysis: ({ api }) =>
-    api.get('/egress'),
+  get_egress_analysis: ({ api }, a) =>
+    api.get('/egress/recommendations', { minSavings: a.minSavings }),
 
   // ── Cost Optimizer & Tags ─────────────────────────────────────────────────
 

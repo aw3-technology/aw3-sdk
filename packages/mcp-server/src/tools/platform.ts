@@ -26,12 +26,9 @@ export const platformTools: Tool[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        limit: { type: 'number', description: 'Number of recent activities (default 20).' },
-        types: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'Filter by activity type (e.g. ["deployment", "incident", "config"]).',
-        },
+        limit: { type: 'number', description: 'Number of recent activities (default 50, max 200).' },
+        type: { type: 'string', description: 'Filter by activity type (e.g. "deployment", "incident", "config").' },
+        serviceId: { type: 'string', description: 'Filter by service ID (optional).' },
       },
       required: [],
     },
@@ -54,15 +51,8 @@ export const platformTools: Tool[] = [
   },
   {
     name: 'get_usage_analytics',
-    description: 'Get platform usage analytics: API calls, deployments over time, active users, and resource consumption.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        from: { type: 'string', description: 'ISO 8601 start date.' },
-        to: { type: 'string', description: 'ISO 8601 end date.' },
-      },
-      required: [],
-    },
+    description: 'Get the org usage overview: deployments and activity this month vs last month and the past week.',
+    inputSchema: { type: 'object', properties: {}, required: [] },
   },
 ];
 

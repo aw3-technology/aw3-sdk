@@ -8,7 +8,7 @@ export const handlers: HandlerMap = {
     api.get('/search', { q: a.query, types: a.types ? (a.types as string[]).join(',') : undefined, limit: a.limit }),
 
   get_activity_feed: ({ api }, a) =>
-    api.get('/activity-feed', { limit: a.limit, types: a.types ? (a.types as string[]).join(',') : undefined }),
+    api.get('/activity', { limit: a.limit, type: a.type, serviceId: a.serviceId }),
 
   get_platform_status: ({ api }) =>
     api.get('/public/platform-status'),
@@ -16,8 +16,8 @@ export const handlers: HandlerMap = {
   get_changelog: ({ api }, a) =>
     api.get('/changelog', { limit: a.limit }),
 
-  get_usage_analytics: ({ api }, a) =>
-    api.get('/usage-analytics', { from: a.from, to: a.to }),
+  get_usage_analytics: ({ api }) =>
+    api.get('/usage-analytics/overview'),
 
   // ── Bulk Operations ───────────────────────────────────────────────────────
 
@@ -77,24 +77,26 @@ export const handlers: HandlerMap = {
   // ── GitOps & Drift ────────────────────────────────────────────────────────
 
   get_drift_status: ({ api }, a) =>
-    api.get('/drift', { serviceId: a.serviceId }),
+    api.get('/drift/reports', { limit: a.limit }),
 
   sync_drift: ({ api }, a) =>
-    api.post(`/drift/${a.serviceId}/sync`),
+    api.post(`/drift/reports/${a.reportId}/reconcile`),
 
   list_gitops_connections: ({ api }) =>
-    api.get('/gitops'),
+    api.get('/gitops/connections'),
 
   // ── Integrations & Notifications ──────────────────────────────────────────
 
-  list_integrations: ({ api }) =>
-    api.get('/integrations'),
-
-  send_notification: ({ api }, a) =>
-    api.post(`/integrations/${a.channel}/notify`, {
-      message: a.message,
-      channelId: a.channelId,
-    }),
+  // There is no single "all integrations" endpoint: query each integration's status route.
+  list_integrations: async ({ api }) => {
+    const names = ['slack', 'teams', 'discord', 'pagerduty', 'opsgenie', 'datadog', 'newrelic',
+      'gitlab', 'bitbucket', 'azure-devops', 'jenkins', 'issue-tracker'] as const;
+    const results = await Promise.allSettled(names.map((n) => api.get(`/integrations/${n}`)));
+    return Object.fromEntries(names.map((n, i) => {
+      const r = results[i];
+      return [n, r.status === 'fulfilled' ? r.value : { error: (r.reason as Error)?.message ?? 'unavailable' }];
+    }));
+  },
 
   list_webhooks: ({ api }) =>
     api.get('/outbound-webhooks'),
@@ -177,17 +179,10 @@ export const handlers: HandlerMap = {
     sdk.deployments.applyRecommendation(a.recommendationId as string),
 
   run_root_cause_analysis: ({ api }, a) =>
-    api.post('/rca', {
-      serviceId: a.serviceId,
-      incidentId: a.incidentId,
-      symptoms: a.symptoms,
-    }),
+    api.post(`/rca/analyze/${a.serviceId}`, { deploymentId: a.deploymentId }),
 
   natural_language_query: ({ api }, a) =>
-    api.post('/nl', { query: a.query }),
-
-  get_ai_dashboard: ({ api }) =>
-    api.get('/ai/dashboard'),
+    api.post('/nl/parse-intent', { intent: a.query, serviceId: a.serviceId }),
 };
 
 export const requiredArgs: RequiredArgsMap = {
@@ -206,9 +201,8 @@ export const requiredArgs: RequiredArgsMap = {
   toggle_feature_flag: ['flagId', 'enabled'],
   create_feature_flag: ['key', 'name'],
   // GitOps
-  sync_drift: ['serviceId'],
+  sync_drift: ['reportId'],
   // Integrations
-  send_notification: ['channel', 'message'],
   // Templates
   get_blueprint: ['blueprintId'],
   // Targets & Policies
@@ -225,4 +219,5 @@ export const requiredArgs: RequiredArgsMap = {
   generate_recommendations: ['projectId'],
   apply_recommendation: ['recommendationId'],
   natural_language_query: ['query'],
+  run_root_cause_analysis: ['serviceId'],
 };

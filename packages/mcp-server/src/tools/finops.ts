@@ -17,7 +17,7 @@ export const finopsCatalogTools: Tool[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        family: { type: 'string', description: 'Filter by provider family, e.g. "anthropic", "qwen", "deepseek".' },
+        family: { type: 'string', description: 'Filter by model vendor family, e.g. "anthropic", "qwen", "deepseek". Models served via inference.net have slugs prefixed "inferencenet/".' },
         tools: { type: 'boolean', description: 'Only models supporting tool/function calling.' },
         vision: { type: 'boolean', description: 'Only models accepting image input.' },
         openWeight: { type: 'boolean', description: 'Only open-weight models.' },
@@ -298,6 +298,47 @@ export const finopsBenchmarkTools: Tool[] = [
   },
 ];
 
+export const finopsProviderKeyTools: Tool[] = [
+  {
+    name: 'list_ai_provider_keys',
+    description:
+      'Show which credential the AI gateway uses for each upstream (OpenRouter, inference.net, OpenAI, Anthropic): the org\'s own key, AW3\'s platform key, or none. Returns the last four characters and verification status only — never the key.',
+    inputSchema: { type: 'object', properties: {}, required: [] },
+  },
+  {
+    name: 'set_ai_provider_key',
+    description:
+      'Save the org\'s own API key for a gateway provider. Admin only. The key is checked with the provider first; a key the provider rejects is not saved. Only pass a key the user explicitly supplied for this purpose.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        provider: { type: 'string', enum: ['openrouter', 'inferencenet', 'openai', 'anthropic'] },
+        apiKey: { type: 'string', description: 'The provider API key.' },
+        label: { type: 'string', description: 'Optional note, e.g. which project the key belongs to.' },
+      },
+      required: ['provider', 'apiKey'],
+    },
+  },
+  {
+    name: 'verify_ai_provider_key',
+    description: 'Re-check the org\'s stored key for a gateway provider (e.g. after rotating it). Admin only.',
+    inputSchema: {
+      type: 'object',
+      properties: { provider: { type: 'string', enum: ['openrouter', 'inferencenet', 'openai', 'anthropic'] } },
+      required: ['provider'],
+    },
+  },
+  {
+    name: 'delete_ai_provider_key',
+    description: 'Remove the org\'s own key for a gateway provider; traffic falls back to AW3\'s platform key if one exists. Admin only.',
+    inputSchema: {
+      type: 'object',
+      properties: { provider: { type: 'string', enum: ['openrouter', 'inferencenet', 'openai', 'anthropic'] } },
+      required: ['provider'],
+    },
+  },
+];
+
 export const finopsTools: Tool[] = [
   ...finopsCatalogTools,
   ...finopsPlannerTools,
@@ -305,4 +346,5 @@ export const finopsTools: Tool[] = [
   ...finopsPolicyTools,
   ...finopsExperimentTools,
   ...finopsBenchmarkTools,
+  ...finopsProviderKeyTools,
 ];

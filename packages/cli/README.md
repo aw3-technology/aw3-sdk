@@ -907,16 +907,10 @@ Manage deployment pipelines with multi-stage DAG execution, approval gates, and 
 #### `aw3 pipelines list`
 
 ```bash
-aw3 pipelines list [--project <id>] [--limit <n>] [--json]
+aw3 pipelines list [--limit <n>] [--json]
 ```
 
-**Output:**
-
-```
-ID          NAME            STAGES  LAST RUN             STATUS
-pipe-abc    deploy-prod     4       2026-03-01 14:32     COMPLETED
-pipe-xyz    release-train   6       2026-02-28 09:00     RUNNING
-```
+Lists the org's active pipelines with stage count, run count, last run time and the latest run's status.
 
 #### `aw3 pipelines get`
 
@@ -929,12 +923,10 @@ Shows pipeline definition including stage names, step types, and dependencies.
 #### `aw3 pipelines run`
 
 ```bash
-aw3 pipelines run <id> [--commit <sha>] [--branch <branch>] [--message <msg>] [--json]
+aw3 pipelines run <id> [--json]
 ```
 
-```bash
-aw3 pipelines run pipe-abc123 --branch main --message "Release v2.3.0"
-```
+Starts a run of the pipeline's current definition and prints the run ID.
 
 #### `aw3 pipelines runs`
 
@@ -942,14 +934,14 @@ aw3 pipelines run pipe-abc123 --branch main --message "Release v2.3.0"
 aw3 pipelines runs <id> [--limit <n>] [--json]
 ```
 
-List all runs for a pipeline, including status, trigger, and duration.
+List runs for a pipeline, including status, who triggered it, and duration.
 
 #### `aw3 pipelines approve`
 
 Approve (or reject) an approval gate stage within an active run:
 
 ```bash
-aw3 pipelines approve <pipelineId> <runId> <stageId> [--reject] [--reason <text>]
+aw3 pipelines approve <pipelineId> <runId> <stageId> [--reject]
 ```
 
 ```bash
@@ -957,7 +949,7 @@ aw3 pipelines approve <pipelineId> <runId> <stageId> [--reject] [--reason <text>
 aw3 pipelines approve pipe-abc run-xyz stage-approval-1
 
 # Reject — pipeline halts
-aw3 pipelines approve pipe-abc run-xyz stage-approval-1 --reject --reason "Hotfix needed first"
+aw3 pipelines approve pipe-abc run-xyz stage-approval-1 --reject
 ```
 
 #### `aw3 pipelines cancel`
@@ -1201,7 +1193,7 @@ usr-xyz   Bob Kumar      bob@acme.com            member  2026-01-15
 #### `aw3 members invite`
 
 ```bash
-aw3 members invite --email <email> [--role owner|admin|member|viewer] [--json]
+aw3 members invite --email <email> [--role admin|member|viewer] [--json]
 ```
 
 ```bash
@@ -1330,47 +1322,32 @@ aw3 audit verify
 
 ### `aw3 drift`
 
-Infrastructure drift detection — compare live provider state against desired IaC state.
+Infrastructure drift detection — org-wide scans compare live provider state against AW3's desired state and store a report.
 
 #### `aw3 drift list`
 
 ```bash
-aw3 drift list [--project <id>] [--limit <n>] [--json]
+aw3 drift list [--limit <n>] [--json]
 ```
 
-**Output:**
+Lists recent drift reports with drifted, missing, unmanaged (ghost) and in-sync resource counts, plus a summary line.
 
-```
-SERVICE     STATUS     CHANGES  LAST CHECKED
-api         HEALTHY    0        2026-03-01 14:35
-worker      DEGRADED   3        2026-03-01 14:35
-db          HEALTHY    0        2026-03-01 14:35
-```
+#### `aw3 drift scan`
 
-#### `aw3 drift check`
-
-Trigger an on-demand drift check for a specific service:
+Run an on-demand scan (admin only), optionally limited to one provider account:
 
 ```bash
-aw3 drift check <serviceId> [--json]
+aw3 drift scan [--provider-account <id>] [--json]
 ```
 
-If drift is found, shows a table of resource changes (expected vs actual).
+Prints the report ID and a table of any drifted, missing or unmanaged resources.
 
-#### `aw3 drift remediate`
+#### `aw3 drift reconcile`
 
-Apply remediation to bring a drifted service back in sync:
-
-```bash
-aw3 drift remediate <serviceId> [--dry-run] [--yes]
-```
+Reconcile every drifted/missing resource in a report back to the desired state (admin only):
 
 ```bash
-# Preview changes without applying
-aw3 drift remediate svc-abc123 --dry-run
-
-# Apply remediation
-aw3 drift remediate svc-abc123 --yes
+aw3 drift reconcile <reportId> [--json]
 ```
 
 ---
@@ -1417,6 +1394,8 @@ aw3 preview create --service svc-abc123 --branch feat/new-checkout --ttl 48
 ```
 
 #### `aw3 preview delete`
+
+Destroys the preview environment (marks it destroyed):
 
 ```bash
 aw3 preview delete <id>
@@ -1674,7 +1653,7 @@ aw3 incidents list --status open --json | jq '.data[].title'
 aw3 audit verify --json | jq '.valid'
 
 # Check for drift
-aw3 drift list --json | jq '[.data[] | select(.drifted == true)] | length'
+aw3 drift list --json | jq '.summary.totalDrifted'
 ```
 
 ---

@@ -40,15 +40,8 @@ export const buildTools: Tool[] = [
   },
   {
     name: 'list_pipelines',
-    description: 'List CI/CD pipelines with their stages and status.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        projectId: { type: 'string', description: 'Filter by project ID (optional).' },
-        limit: { type: 'number', description: 'Max results.' },
-      },
-      required: [],
-    },
+    description: 'List active CI/CD pipelines in the org with their stages, run count, and latest run status.',
+    inputSchema: { type: 'object', properties: {}, required: [] },
   },
   {
     name: 'get_pipeline',
@@ -68,14 +61,13 @@ export const buildTools: Tool[] = [
       type: 'object',
       properties: {
         pipelineId: { type: 'string', description: 'Pipeline ID to run.' },
-        variables: { type: 'object', description: 'Override variables for this run (optional).', additionalProperties: { type: 'string' } },
       },
       required: ['pipelineId'],
     },
   },
   {
     name: 'get_pipeline_run',
-    description: 'Get status and logs for a specific pipeline run.',
+    description: 'Get status and per-stage state for a specific pipeline run.',
     inputSchema: {
       type: 'object',
       properties: {

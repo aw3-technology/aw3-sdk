@@ -101,9 +101,8 @@ export const monitoringTools: Tool[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        projectId: { type: 'string', description: 'Project ID (optional, defaults to org-wide).' },
-        from: { type: 'string', description: 'ISO 8601 start date.' },
-        to: { type: 'string', description: 'ISO 8601 end date.' },
+        from: { type: 'string', description: 'ISO 8601 start date (default: 30 days ago). Metrics are org-wide.' },
+        to: { type: 'string', description: 'ISO 8601 end date (default: now).' },
       },
       required: [],
     },

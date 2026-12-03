@@ -5,6 +5,11 @@ export interface AW3ClientOptions {
   timeoutMs?: number;
   /** Max retries on 5xx and network errors for GET/HEAD/PUT/DELETE (POST/PATCH are never retried), default 3 */
   maxRetries?: number;
+  /**
+   * Fetch implementation used for API requests, default the global `fetch`.
+   * The AW3 API passes an in-process one when it runs the hosted MCP endpoint.
+   */
+  fetch?: typeof fetch;
 }
 
 export type AW3ErrorCode =

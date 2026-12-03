@@ -13,17 +13,18 @@ export const handlers: HandlerMap = {
   trigger_build: ({ api }, a) =>
     api.post('/builds', { serviceId: a.serviceId, branch: a.branch, commitSha: a.commitSha }),
 
-  list_pipelines: ({ api }, a) =>
-    api.get('/pipelines', { projectId: a.projectId, limit: a.limit }),
+  // Pipelines are served by the pipeline builder (/pipeline-builder/*).
+  list_pipelines: ({ api }) =>
+    api.get('/pipeline-builder'),
 
   get_pipeline: ({ api }, a) =>
-    api.get(`/pipelines/${a.pipelineId}`),
+    api.get(`/pipeline-builder/${a.pipelineId}`),
 
   run_pipeline: ({ api }, a) =>
-    api.post(`/pipelines/${a.pipelineId}/run`, { variables: a.variables }),
+    api.post(`/pipeline-builder/${a.pipelineId}/run`, {}),
 
   get_pipeline_run: ({ api }, a) =>
-    api.get(`/pipelines/${a.pipelineId}/runs/${a.runId}`),
+    api.get(`/pipeline-builder/${a.pipelineId}/runs/${a.runId}`),
 
   list_registries: ({ api }) =>
     api.get('/registries'),

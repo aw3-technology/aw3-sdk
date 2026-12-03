@@ -21,20 +21,16 @@ export const handlers: HandlerMap = {
     }),
 
   list_vulnerabilities: ({ api }, a) =>
-    api.get('/vulnerability-alerts', {
-      severity: a.severity,
-      serviceId: a.serviceId,
-      limit: a.limit,
-    }),
+    api.get('/vulnerabilities/alerts', { severity: a.severity }),
 
   get_security_posture: ({ api }) =>
-    api.get('/threat-detection/summary'),
+    api.get('/vulnerabilities/summary'),
 
   list_security_policies: ({ api }) =>
-    api.get('/security-policies'),
+    api.get('/security/network-policies'),
 
   run_security_scan: ({ api }, a) =>
-    api.post('/dast-scanning/scan', { serviceId: a.serviceId, scanType: a.scanType }),
+    api.post('/dast/scans', { targetUrl: a.targetUrl, environment: a.environment }),
 
   // ── SOC2 & Control Drift ──────────────────────────────────────────────────
 
@@ -66,15 +62,15 @@ export const handlers: HandlerMap = {
     api.delete(`/secrets/${a.environmentId}/${a.key}`),
 
   rotate_secret: ({ api }, a) =>
-    api.post(`/secret-rotation/${a.secretId}/rotate`),
+    api.post(`/secrets/rotations/${a.rotationId}/rotate-now`),
 };
 
 export const requiredArgs: RequiredArgsMap = {
   // Compliance
-  run_security_scan: ['serviceId'],
+  run_security_scan: ['targetUrl'],
   // Secrets
   list_secrets: ['environmentId'],
   set_secret: ['environmentId', 'key', 'value'],
   delete_secret: ['environmentId', 'key'],
-  rotate_secret: ['secretId'],
+  rotate_secret: ['rotationId'],
 };

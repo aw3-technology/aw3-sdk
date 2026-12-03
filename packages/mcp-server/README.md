@@ -16,6 +16,22 @@ MCP is Anthropic's open standard for connecting AI models to external tools and 
 
 ---
 
+## Hosted endpoint (no install)
+
+The same tools are served over Streamable HTTP at `https://app.aw3.host/api/mcp`.
+
+```bash
+claude mcp add --transport http aw3 https://app.aw3.host/api/mcp
+```
+
+Clients that support MCP authorization sign you in with 1Profile: the endpoint's 401 points
+at `https://app.aw3.host/.well-known/oauth-protected-resource/api/mcp` (RFC 9728), which names
+1Profile as the authorization server (dynamic client registration + PKCE, scope `aw3`).
+Tools then run as your AW3 user, with your org and role. Clients without OAuth can send an
+AW3 API token instead: `Authorization: Bearer aw3_…`.
+
+---
+
 ## Installation
 
 ### Hosted (recommended)

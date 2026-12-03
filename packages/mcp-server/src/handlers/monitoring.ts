@@ -35,10 +35,10 @@ export const handlers: HandlerMap = {
     api.post(`/incidents/${a.incidentId}/resolve`, { resolution: a.resolution }),
 
   get_dora_metrics: ({ api }, a) =>
-    api.get('/dora', { projectId: a.projectId, from: a.from, to: a.to }),
+    api.get('/dora/metrics', { from: a.from, to: a.to }),
 
   list_slos: ({ api }, a) =>
-    api.get('/slo', { serviceId: a.serviceId }),
+    api.get('/slo/definitions', { serviceId: a.serviceId }),
 
   get_error_budget: ({ api }, a) =>
     api.get(`/error-budget/${a.sloId}`),

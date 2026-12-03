@@ -133,6 +133,20 @@ export const handlers: HandlerMap = {
       confirmed: a.confirmed ?? true,
       reference: a.reference,
     }),
+
+  list_ai_provider_keys: ({ api }) => api.get('/finops/provider-keys'),
+
+  set_ai_provider_key: ({ api }, a) =>
+    api.put(`/finops/provider-keys/${encodeURIComponent(String(a.provider))}`, {
+      apiKey: a.apiKey,
+      ...(a.label ? { label: a.label } : {}),
+    }),
+
+  verify_ai_provider_key: ({ api }, a) =>
+    api.post(`/finops/provider-keys/${encodeURIComponent(String(a.provider))}/verify`, {}),
+
+  delete_ai_provider_key: ({ api }, a) =>
+    api.delete(`/finops/provider-keys/${encodeURIComponent(String(a.provider))}`),
 };
 
 export const requiredArgs: RequiredArgsMap = {
@@ -146,4 +160,7 @@ export const requiredArgs: RequiredArgsMap = {
   evaluate_ai_experiment: ['experimentId'],
   run_ai_benchmark: ['modelSlugs', 'maxSpendUsd'],
   set_ai_zero_retention: ['provider'],
+  set_ai_provider_key: ['provider', 'apiKey'],
+  verify_ai_provider_key: ['provider'],
+  delete_ai_provider_key: ['provider'],
 };

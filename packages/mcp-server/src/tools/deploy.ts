@@ -66,13 +66,14 @@ export const deploymentTools: Tool[] = [
   },
   {
     name: 'get_deployment_diff',
-    description: 'Get the diff between the current and previous deployment (config changes, secret keys, env vars).',
+    description: 'Compare two deployments: commit, image, config and environment differences.',
     inputSchema: {
       type: 'object',
       properties: {
-        deploymentId: { type: 'string', description: 'Deployment ID to diff against its predecessor.' },
+        deploymentIdA: { type: 'string', description: 'First (usually older) deployment ID.' },
+        deploymentIdB: { type: 'string', description: 'Second (usually newer) deployment ID.' },
       },
-      required: ['deploymentId'],
+      required: ['deploymentIdA', 'deploymentIdB'],
     },
   },
   {

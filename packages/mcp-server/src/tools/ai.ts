@@ -36,34 +36,29 @@ export const aiTools: Tool[] = [
   },
   {
     name: 'run_root_cause_analysis',
-    description: 'Run AI root cause analysis for a failing service or incident. Returns probable causes and remediation steps.',
+    description: 'Run AI root cause analysis for a failing service (optionally a specific deployment). Returns a report with probable causes and remediation steps. Requires ANTHROPIC_API_KEY on the server.',
     inputSchema: {
       type: 'object',
       properties: {
-        serviceId: { type: 'string', description: 'Affected service ID (optional if incidentId provided).' },
-        incidentId: { type: 'string', description: 'Incident ID to analyze (optional if serviceId provided).' },
-        symptoms: { type: 'string', description: 'Description of symptoms or error messages.' },
+        serviceId: { type: 'string', description: 'Affected service ID.' },
+        deploymentId: { type: 'string', description: 'Deployment to analyze (optional; defaults to the latest).' },
       },
-      required: [],
+      required: ['serviceId'],
     },
   },
   {
     name: 'natural_language_query',
     description:
-      'Query your infrastructure using natural language. Examples: "which services have high error rates?", ' +
-      '"show me the most expensive services this month", "are there any services not deployed in 30 days?".',
+      'Turn a natural-language infrastructure intent into a reviewable change plan (e.g. "scale the api service to 4 replicas"). ' +
+      'Nothing is executed: the response contains a planToken to review. Requires ANTHROPIC_API_KEY on the server.',
     inputSchema: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: 'Natural language question about your infrastructure.' },
+        query: { type: 'string', description: 'Natural-language intent (3–2000 chars).' },
+        serviceId: { type: 'string', description: 'Service the intent applies to (optional).' },
       },
       required: ['query'],
     },
-  },
-  {
-    name: 'get_ai_dashboard',
-    description: 'Get the AI insights dashboard: auto-detected anomalies, predictive alerts, optimization opportunities.',
-    inputSchema: { type: 'object', properties: {}, required: [] },
   },
 ];
 

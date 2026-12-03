@@ -39,13 +39,13 @@ export const secretTools: Tool[] = [
   },
   {
     name: 'rotate_secret',
-    description: 'Trigger rotation of a secret (for secrets configured with auto-rotation).',
+    description: 'Rotate a secret now, using its rotation config (for secrets configured with auto-rotation).',
     inputSchema: {
       type: 'object',
       properties: {
-        secretId: { type: 'string', description: 'Secret rotation config ID.' },
+        rotationId: { type: 'string', description: 'Secret rotation config ID (from GET /secrets/rotations).' },
       },
-      required: ['secretId'],
+      required: ['rotationId'],
     },
   },
 ];
@@ -79,37 +79,35 @@ export const complianceTools: Tool[] = [
   },
   {
     name: 'list_vulnerabilities',
-    description: 'List known vulnerabilities (CVEs) across services and container images with severity.',
+    description: 'List active (unacknowledged) vulnerability alerts: scanned container images with critical or high findings.',
     inputSchema: {
       type: 'object',
       properties: {
-        severity: { type: 'string', enum: ['critical', 'high', 'medium', 'low'], description: 'Filter by severity.' },
-        serviceId: { type: 'string', description: 'Filter by service.' },
-        limit: { type: 'number', description: 'Max results.' },
+        severity: { type: 'string', enum: ['critical', 'high'], description: 'Only alerts whose highest severity is this (optional).' },
       },
       required: [],
     },
   },
   {
     name: 'get_security_posture',
-    description: 'Get the security posture summary: threat detection stats, vulnerability counts, policy compliance, and runtime security alerts.',
+    description: 'Get the org vulnerability summary from the latest container image scans: critical/high/clean image counts, critical findings, and SBOM count.',
     inputSchema: { type: 'object', properties: {}, required: [] },
   },
   {
     name: 'list_security_policies',
-    description: 'List active security policies (IP allowlists, zero-trust rules, WAF rules, etc.).',
+    description: 'List network security policies (service-to-service allow/deny rules).',
     inputSchema: { type: 'object', properties: {}, required: [] },
   },
   {
     name: 'run_security_scan',
-    description: 'Trigger an on-demand security scan (DAST, container image scan, or supply chain scan) for a service.',
+    description: 'Trigger an on-demand DAST (dynamic application security) scan against a deployed URL.',
     inputSchema: {
       type: 'object',
       properties: {
-        serviceId: { type: 'string', description: 'Service ID to scan.' },
-        scanType: { type: 'string', enum: ['dast', 'container', 'supply-chain', 'full'], description: 'Type of scan to run.' },
+        targetUrl: { type: 'string', description: 'URL of the running app to scan.' },
+        environment: { type: 'string', enum: ['staging', 'preview', 'dev'], description: 'Environment the URL belongs to (default staging).' },
       },
-      required: ['serviceId'],
+      required: ['targetUrl'],
     },
   },
 ];

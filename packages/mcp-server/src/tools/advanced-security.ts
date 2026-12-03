@@ -102,12 +102,12 @@ export const fipsTools: Tool[] = [
 export const byokTools: Tool[] = [
   {
     name: 'get_byok_config',
-    description: 'Get BYOK (Bring Your Own Key) configuration for the org.',
+    description: 'Get BYOK (Bring Your Own Key) status for the org. BYOK is not available yet; the platform-managed key is used.',
     inputSchema: { type: 'object', properties: {}, required: [] },
   },
   {
     name: 'configure_byok',
-    description: 'Configure BYOK provider (aws-kms, azure-kv, gcp-kms) for envelope encryption.',
+    description: 'Not available yet: returns 501. Customer-managed keys (aws-kms, azure-kv, gcp-kms) are not supported; data uses the platform-managed key.',
     inputSchema: {
       type: 'object',
       properties: {
