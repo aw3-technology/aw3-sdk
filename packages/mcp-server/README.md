@@ -87,9 +87,29 @@ claude mcp add --transport http aw3 https://app.aw3.host/api/mcp \
 }
 ```
 
-### Local (stdio, from source)
+### Local (stdio)
 
-`@aw3/mcp-server` is not on npm yet. To run it locally:
+Run the same tools on your machine with the npm package:
+
+```bash
+claude mcp add aw3 -e AW3_TOKEN=aw3_your_token -- npx -y @aw3/mcp-server
+```
+
+Or in a client's JSON config:
+
+```json
+{
+  "mcpServers": {
+    "aw3": {
+      "command": "npx",
+      "args": ["-y", "@aw3/mcp-server"],
+      "env": { "AW3_TOKEN": "aw3_your_token_here" }
+    }
+  }
+}
+```
+
+From source instead:
 
 ```bash
 git clone https://github.com/aw3-technology/aw3-sdk && cd aw3-sdk
