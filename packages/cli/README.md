@@ -10,8 +10,6 @@ npm install -g @aw3/cli
 pnpm add -g @aw3/cli
 ```
 
-> `@aw3/cli` is not on npm yet. Until it is, build it from this repo (`pnpm install && pnpm build`, then `node packages/cli/dist/index.js`), or use the [hosted MCP server](https://aw3.host/mcp) or the [REST API](https://aw3.host/api).
-
 Verify the installation:
 
 ```bash
