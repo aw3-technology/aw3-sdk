@@ -2,7 +2,7 @@
 # (registry.modelcontextprotocol.io) as io.github.aw3-technology/aw3.
 # Manual only: run it from the Actions tab. Auth is GitHub OIDC, so no token is stored.
 # Each publish needs a new "version" in server.json (published versions are immutable).
-# Once @aw3/mcp-server is on npm, add it back under "packages" in server.json.
+# server.json lists both the npm package (@aw3/mcp-server, stdio) and the hosted remote.
 name: Publish to MCP Registry
 
 on:

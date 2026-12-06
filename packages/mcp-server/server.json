@@ -9,7 +9,30 @@
     "source": "github",
     "subfolder": "packages/mcp-server"
   },
-  "version": "2.0.0",
+  "version": "2.0.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@aw3/mcp-server",
+      "version": "2.0.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "AW3_TOKEN",
+          "description": "AW3 API token from https://app.aw3.host/api-tokens",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "AW3_BASE_URL",
+          "description": "API base URL (default https://app.aw3.host/api)",
+          "isRequired": false
+        }
+      ]
+    }
+  ],
   "remotes": [
     {
       "type": "streamable-http",
