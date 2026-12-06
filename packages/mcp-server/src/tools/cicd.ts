@@ -300,7 +300,7 @@ export const deploymentLockTools: Tool[] = [
   },
   {
     name: 'create_deployment_lock',
-    description: 'Create a deployment lock to prevent deploys to a service or environment.',
+    description: 'Create a deployment lock. While active, every new deploy (UI, API, git webhooks, promotions, agents) is refused with 423 DEPLOYMENT_LOCKED; rollbacks are still allowed. Scope: no IDs locks the whole org; environmentId alone locks that environment; serviceId locks that service (only in environmentId if both are given).',
     inputSchema: {
       type: 'object',
       properties: {
