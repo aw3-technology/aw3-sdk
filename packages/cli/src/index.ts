@@ -23,6 +23,7 @@
  *   tokens      Manage API tokens
  *   audit       View the immutable audit log
  *   drift       Infrastructure drift detection
+ *   falcyon     Falcyon source-code security checks
  *   preview     Manage preview environments
  *   dev         Start local cloud emulator
  *   debug       Interactive troubleshooting TUI
@@ -72,6 +73,7 @@ import { registerTokens }    from './commands/tokens.js';
 import { registerAudit }     from './commands/audit.js';
 // Infrastructure
 import { registerDrift }     from './commands/drift.js';
+import { registerFalcyon }   from './commands/falcyon.js';
 import { registerPreview }   from './commands/preview.js';
 import { buildClient } from './lib/client.js';
 
@@ -83,7 +85,7 @@ const KNOWN_COMMANDS = new Set([
   // Operations
   'pipelines', 'builds', 'alerts', 'incidents', 'budgets',
   // Team & security
-  'members', 'tokens', 'audit',
+  'members', 'tokens', 'audit', 'falcyon',
   // Infrastructure
   'drift', 'preview',
   'help', '--help', '-h', '--version', '-V',
@@ -145,6 +147,7 @@ Examples:
   $ aw3 tokens create --name ci --scopes deployments:write
   $ aw3 audit list --limit 20                  # view audit log
   $ aw3 drift list                             # check for drift
+  $ aw3 falcyon scan <serviceId>               # Falcyon source security score
   $ aw3 preview list                           # view preview environments
   $ aw3 dev --generate-compose --offline       # generate docker-compose.dev.yml
   $ aw3 dev --provider aws
@@ -193,6 +196,7 @@ Examples:
   registerMembers(program);
   registerTokens(program);
   registerAudit(program);
+  registerFalcyon(program);
 
   // Infrastructure
   registerDrift(program);

@@ -11,7 +11,7 @@ import { trafficTools, domainTools, multiRegionTools, networkTools } from './tra
 import { buildTools } from './build.js';
 import { monitoringTools, customMetricTools, oncallTools, profilingTools } from './observe.js';
 import { costTools, costOptimizerTools, revenueTools } from './cost.js';
-import { secretTools, complianceTools, accessTools, soc2Tools } from './security.js';
+import { secretTools, complianceTools, accessTools, soc2Tools, falcyonTools } from './security.js';
 import { platformTools, serviceCatalogTools, templateTools, targetPolicyTools, slaAddonTools, databaseTools } from './platform.js';
 import { aiTools, codeReviewTools } from './ai.js';
 import { integrationTools, providerTools, featureFlagTools, gitopsTools } from './integrations.js';
@@ -59,6 +59,7 @@ export const TOOLS: Tool[] = [
   ...codeReviewTools,
   ...networkTools,
   ...soc2Tools,
+  ...falcyonTools,
   ...profilingTools,
   ...revenueTools,
   // ── LLM / AI Hosting ─────────────────────────────────────────────────

@@ -3,7 +3,7 @@
  * @aw3/mcp-server
  *
  * MCP (Model Context Protocol) server for the AW3 multi-cloud deployment
- * control plane.  Exposes 449 tools covering deployments, services, builds,
+ * control plane.  Exposes 456 tools covering deployments, services, builds,
  * pipelines, monitoring, costs, secrets, feature flags, compliance, AI features,
  * Vercel Cloud, and more — so any MCP-compatible AI client (Claude Desktop,
  * Claude Code, Cursor, etc.) can query and act on your live cloud infrastructure.

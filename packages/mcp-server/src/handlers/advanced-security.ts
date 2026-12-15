@@ -115,7 +115,8 @@ export const handlers: HandlerMap = {
     api.get('/waf/rules'),
 
   create_waf_rule: ({ api }, a) =>
-    api.post('/waf/rules', { name: a.name, type: a.type, action: a.action, pattern: a.pattern }),
+    // The API stores the action as ruleType and the match as a JSON condition (required).
+    api.post('/waf/rules', { name: a.name, ruleType: a.action, condition: { type: a.type, ...(a.pattern ? { pattern: a.pattern } : {}) } }),
 
   delete_waf_rule: ({ api }, a) =>
     api.delete(`/waf/rules/${a.id}`),

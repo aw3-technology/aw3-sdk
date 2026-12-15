@@ -1,12 +1,21 @@
 import type { HandlerMap, RequiredArgsMap } from './types.js';
 
 /**
- * MCP handlers for AW3-managed Vercel projects.
+ * MCP handlers for Vercel Cloud projects (AW3-hosted, or the org's own Vercel account).
  * Each handler maps to a /vercel-cloud/* REST endpoint on the AW3 API.
  */
 export const handlers: HandlerMap = {
 
   vercel_status: ({ api }) => api.get('/vercel-cloud/status'),
+
+  vercel_connect_own_token: ({ api }, a) =>
+    api.put('/vercel-cloud/byok', {
+      token: a.token,
+      teamId: a.teamId,
+      displayName: a.displayName,
+    }),
+
+  vercel_disconnect_own_token: ({ api }) => api.delete('/vercel-cloud/byok'),
 
   vercel_check_quota: ({ api }) => api.get('/vercel-cloud/quota'),
 
@@ -59,6 +68,7 @@ export const handlers: HandlerMap = {
 };
 
 export const requiredArgs: RequiredArgsMap = {
+  vercel_connect_own_token: ['token'],
   vercel_get_project: ['projectId'],
   vercel_create_project: ['appName'],
   vercel_delete_project: ['projectId'],

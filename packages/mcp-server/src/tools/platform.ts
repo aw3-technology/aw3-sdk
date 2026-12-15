@@ -2,6 +2,31 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 
 export const platformTools: Tool[] = [
   {
+    name: 'search_help',
+    description:
+      'How to do anything in AW3, on every surface: where each page and control is (desktop sidebar, phone navigation, ' +
+      'Cmd/Ctrl+K command palette), and the CLI commands, REST endpoints, SDK calls and MCP tools for the same task, plus ' +
+      'getting started, API tokens, roles, billing and which platforms are available. Use it to answer "how do I…" or ' +
+      '"where is…" questions and to tell a user the steps; the top result comes back in full.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'The question in plain words, e.g. "create an API token", "set up a custom domain".' },
+        limit: { type: 'number', description: 'Max topics (default 5, max 10).' },
+      },
+      required: ['query'],
+    },
+  },
+  {
+    name: 'get_help_topic',
+    description: 'One AW3 help topic in full, by id from search_help ("guide:cli", "page:/deployments", "cli:deploy") or by an app page path ("/costs?tab=billing").',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string', description: 'Topic id or app page path.' } },
+      required: ['id'],
+    },
+  },
+  {
     name: 'global_search',
     description:
       'Search across all resources: services, deployments, secrets, domains, pipelines, incidents, audit logs. ' +

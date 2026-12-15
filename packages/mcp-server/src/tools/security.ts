@@ -186,3 +186,40 @@ export const soc2Tools: Tool[] = [
     inputSchema: { type: 'object', properties: {}, required: [] },
   },
 ];
+
+export const falcyonTools: Tool[] = [
+  {
+    name: 'falcyon_service_score',
+    description: "Get the latest Falcyon (falcyon.com) source-code security score of a service's repository: 0-100 with a verdict (clear, review, risky, dangerous) and a report link, or a link to scan it. Read-only: never starts a scan.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        serviceId: { type: 'string', description: 'Service ID.' },
+      },
+      required: ['serviceId'],
+    },
+  },
+  {
+    name: 'falcyon_scan_service',
+    description: "Scan a service's repository with Falcyon now and wait up to ~20 s for the score, verdict, most severe finding level and top findings. Without commitSha it scans the latest deployed commit (or the default branch). Status 'unavailable' with code 'still_running' means retry later. Needs the member role.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        serviceId: { type: 'string', description: 'Service ID.' },
+        commitSha: { type: 'string', description: 'Commit to scan: 7-40 hex characters (optional).' },
+      },
+      required: ['serviceId'],
+    },
+  },
+  {
+    name: 'falcyon_check_sbom',
+    description: "Check the npm and PyPI packages in a deployment's SBOM against Falcyon's saved scores. Returns per-package verdicts and the number flagged risky or dangerous.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        deploymentId: { type: 'string', description: 'Deployment ID (its SBOM is generated at deploy time).' },
+      },
+      required: ['deploymentId'],
+    },
+  },
+];

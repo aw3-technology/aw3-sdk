@@ -1,25 +1,46 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 
 /**
- * MCP tool definitions for AW3-managed Vercel projects.
+ * MCP tool definitions for Vercel Cloud projects: hosted by AW3 in its shared Vercel account,
+ * or in the org's own Vercel account once it connects its own token (vercel_connect_own_token).
  * These map 1:1 onto the /vercel-cloud/* REST routes on the AW3 API.
  */
 export const vercelTools: Tool[] = [
   {
     name: 'vercel_status',
     description:
-      'Check whether AW3 Vercel Cloud is configured on this AW3 instance and what per-plan project quotas apply.',
+      'Check which Vercel account this org deploys to (mode "aw3_managed" = AW3 hosts it, "byok" = the org\'s own Vercel token), whether it is available right now, and the per-plan project quotas. If available is false, relay the message: it is not a problem with the user\'s permissions, and the user can connect their own Vercel token with vercel_connect_own_token.',
+    inputSchema: { type: 'object', properties: {}, required: [] },
+  },
+  {
+    name: 'vercel_connect_own_token',
+    description:
+      'Bring your own Vercel account: connect (or replace) the org\'s own Vercel access token so every vercel_* tool deploys to the org\'s Vercel account instead of AW3\'s shared one, with no AW3 project limit. The token is verified with Vercel before it is stored. Requires the admin role. Create a token at https://vercel.com/account/tokens scoped to the team that should own the projects.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        token: { type: 'string', description: 'Vercel access token.' },
+        teamId: { type: 'string', description: 'Vercel team ID (team_...) or slug the projects belong to. Omit for a personal account.' },
+        displayName: { type: 'string', description: 'Label for this Vercel account in AW3.' },
+      },
+      required: ['token'],
+    },
+  },
+  {
+    name: 'vercel_disconnect_own_token',
+    description:
+      'Stop using the org\'s own Vercel token and go back to AW3-managed Vercel hosting. Refused while services still deploy through that Vercel account. Requires the admin role.',
     inputSchema: { type: 'object', properties: {}, required: [] },
   },
   {
     name: 'vercel_check_quota',
-    description: 'Show how many AW3-managed Vercel projects this org has vs the plan limit (starter=3, pro=15, enterprise=100).',
+    description: 'Show how many Vercel Cloud projects this org has vs the plan limit (starter=3, pro=15, enterprise=100). No limit applies when the org uses its own Vercel token.',
     inputSchema: { type: 'object', properties: {}, required: [] },
   },
   {
     name: 'vercel_list_projects',
     description:
-      'List all AW3-managed Vercel projects belonging to this org. Each org gets isolated projects in the shared AW3 Vercel account, namespaced as "aw3-{orgSlug}-{appName}".',
+      'List all Vercel Cloud projects belonging to this org, namespaced as "aw3-{orgSlug}-{appName}" (in AW3\'s shared Vercel account, or the org\'s own when it has connected its own token).',
     inputSchema: { type: 'object', properties: {}, required: [] },
   },
   {
@@ -34,7 +55,7 @@ export const vercelTools: Tool[] = [
   {
     name: 'vercel_create_project',
     description:
-      'Create a new AW3-managed Vercel project. Idempotent — returns the existing project if one with the same name already exists. The project will be named "aw3-{orgSlug}-{appName}".',
+      'Create a new Vercel Cloud project (AW3-hosted, or in the org\'s own Vercel account if it connected one). Idempotent — returns the existing project if one with the same name already exists. The project will be named "aw3-{orgSlug}-{appName}".',
     inputSchema: {
       type: 'object',
       properties: {

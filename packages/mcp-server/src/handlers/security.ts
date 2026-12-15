@@ -32,6 +32,17 @@ export const handlers: HandlerMap = {
   run_security_scan: ({ api }, a) =>
     api.post('/dast/scans', { targetUrl: a.targetUrl, environment: a.environment }),
 
+  // ── Falcyon source checks ─────────────────────────────────────────────────
+
+  falcyon_service_score: ({ sdk }, a) =>
+    sdk.falcyon.getServiceScore(a.serviceId as string),
+
+  falcyon_scan_service: ({ sdk }, a) =>
+    sdk.falcyon.scanService(a.serviceId as string, { commitSha: a.commitSha as string | undefined }),
+
+  falcyon_check_sbom: ({ sdk }, a) =>
+    sdk.falcyon.checkSbom(a.deploymentId as string),
+
   // ── SOC2 & Control Drift ──────────────────────────────────────────────────
 
   get_soc2_controls: ({ api }) =>
@@ -68,6 +79,10 @@ export const handlers: HandlerMap = {
 export const requiredArgs: RequiredArgsMap = {
   // Compliance
   run_security_scan: ['targetUrl'],
+  // Falcyon
+  falcyon_service_score: ['serviceId'],
+  falcyon_scan_service: ['serviceId'],
+  falcyon_check_sbom: ['deploymentId'],
   // Secrets
   list_secrets: ['environmentId'],
   set_secret: ['environmentId', 'key', 'value'],

@@ -4,6 +4,14 @@ import type { ToolHandler, Args, HandlerMap, RequiredArgsMap } from './types.js'
 
 export const handlers: HandlerMap = {
 
+  // ── Product help (public; same corpus as the in-app assistant) ───────────
+
+  search_help: ({ api }, a) =>
+    api.get('/help/search', { q: a.query, limit: a.limit }),
+
+  get_help_topic: ({ api }, a) =>
+    api.get('/help/topic', { id: a.id }),
+
   global_search: ({ api }, a) =>
     api.get('/search', { q: a.query, types: a.types ? (a.types as string[]).join(',') : undefined, limit: a.limit }),
 
@@ -186,6 +194,9 @@ export const handlers: HandlerMap = {
 };
 
 export const requiredArgs: RequiredArgsMap = {
+  // Help
+  search_help: ['query'],
+  get_help_topic: ['id'],
   // Platform
   global_search: ['query'],
   // Bulk Operations

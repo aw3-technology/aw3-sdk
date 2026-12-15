@@ -7,6 +7,7 @@ import { TrafficResource } from './resources/traffic.js';
 import { ProviderResource } from './resources/providers.js';
 import { SecretResource } from './resources/secrets.js';
 import { CostResource } from './resources/costs.js';
+import { FalcyonResource } from './resources/falcyon.js';
 
 /**
  * Official TypeScript client for the AW3 multi-cloud deployment control plane.
@@ -18,6 +19,7 @@ import { CostResource } from './resources/costs.js';
  *   client.providers    — cloud provider accounts
  *   client.secrets      — encrypted secrets
  *   client.costs        — cost summary and breakdown
+ *   client.falcyon      — Falcyon source-code security scores
  *
  * @example
  * ```ts
@@ -40,6 +42,7 @@ export class AW3Client {
   readonly providers: ProviderResource;
   readonly secrets: SecretResource;
   readonly costs: CostResource;
+  readonly falcyon: FalcyonResource;
 
   constructor(options: AW3ClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/$/, '');
@@ -55,6 +58,7 @@ export class AW3Client {
     this.providers   = new ProviderResource(req);
     this.secrets     = new SecretResource(req);
     this.costs       = new CostResource(req);
+    this.falcyon     = new FalcyonResource(req);
   }
 
   // ── Internal request helper ──────────────────────────────────────────────────

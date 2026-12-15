@@ -1,7 +1,7 @@
 {
   "name": "@aw3/mcp-server",
-  "version": "2.0.0",
-  "description": "MCP server for the AW3 multi-cloud deployment control plane — 449 tools covering deployments, builds, pipelines, monitoring, costs, feature flags, compliance, AI features, Supabase, and more for any MCP-compatible AI client",
+  "version": "2.1.0",
+  "description": "MCP server for the AW3 multi-cloud deployment control plane \u2014 456 tools covering deployments, builds, pipelines, monitoring, costs, feature flags, compliance, AI features, Supabase, and more for any MCP-compatible AI client",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
