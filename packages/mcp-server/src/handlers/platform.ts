@@ -128,6 +128,14 @@ export const handlers: HandlerMap = {
   get_target: ({ api }, a) =>
     api.get(`/targets/${a.targetId}`),
 
+  create_target: ({ api }, a) =>
+    api.post('/targets', {
+      serviceId: a.serviceId,
+      providerAccountId: a.providerAccountId,
+      region: a.region,
+      weight: a.weight,
+    }),
+
   list_policies: ({ api }) =>
     api.get('/policies'),
 
@@ -218,6 +226,7 @@ export const requiredArgs: RequiredArgsMap = {
   get_blueprint: ['blueprintId'],
   // Targets & Policies
   get_target: ['targetId'],
+  create_target: ['serviceId', 'providerAccountId', 'region'],
   create_policy: ['name', 'type', 'rules'],
   // Addons
   install_addon: ['slug', 'plan'],

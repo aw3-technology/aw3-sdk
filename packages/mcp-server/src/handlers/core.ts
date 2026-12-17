@@ -24,7 +24,8 @@ export const handlers: HandlerMap = {
     api.post('/environments', {
       projectId: a.projectId,
       name: a.name,
-      type: a.type,
+      isProduction: a.type === 'production',
+      isEphemeral: a.type === 'preview',
     }),
 
   list_services: ({ sdk }, a) =>
@@ -37,9 +38,10 @@ export const handlers: HandlerMap = {
     api.post('/services', {
       environmentId: a.environmentId,
       name: a.name,
-      type: a.type,
+      // Required by the API; without it every call was refused with a 400.
+      runtimeProfile: a.runtimeProfile ?? 'container',
       repoUrl: a.repoUrl,
-      branch: a.branch,
+      rootDirectory: a.rootDirectory,
       buildCommand: a.buildCommand,
       startCommand: a.startCommand,
     }),

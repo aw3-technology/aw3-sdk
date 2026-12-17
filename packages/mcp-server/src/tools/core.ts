@@ -51,7 +51,7 @@ export const coreTools: Tool[] = [
       properties: {
         projectId: { type: 'string', description: 'Project ID.' },
         name: { type: 'string', description: 'Environment name (e.g. "staging", "production").' },
-        type: { type: 'string', enum: ['development', 'staging', 'production', 'preview'], description: 'Environment type.' },
+        type: { type: 'string', enum: ['development', 'staging', 'production', 'preview'], description: 'Environment type. "production" turns on production safeguards; "preview" marks it as temporary.' },
       },
       required: ['projectId', 'name'],
     },
@@ -80,15 +80,15 @@ export const coreTools: Tool[] = [
   },
   {
     name: 'create_service',
-    description: 'Create a new service in an environment.',
+    description: 'Create a new service in an environment. Add where it deploys with create_target before deploying it.',
     inputSchema: {
       type: 'object',
       properties: {
         environmentId: { type: 'string', description: 'Environment ID.' },
         name: { type: 'string', description: 'Service name.' },
-        type: { type: 'string', enum: ['web', 'worker', 'cron', 'static'], description: 'Service type.' },
+        runtimeProfile: { type: 'string', enum: ['edge', 'serverless', 'container', 'vm'], description: 'How the service runs (default "container").' },
         repoUrl: { type: 'string', description: 'Git repository URL.' },
-        branch: { type: 'string', description: 'Default branch (e.g. "main").' },
+        rootDirectory: { type: 'string', description: 'Directory of the service in the repository (default ".").' },
         buildCommand: { type: 'string', description: 'Build command.' },
         startCommand: { type: 'string', description: 'Start command.' },
       },

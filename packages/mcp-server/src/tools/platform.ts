@@ -162,6 +162,20 @@ export const targetPolicyTools: Tool[] = [
     },
   },
   {
+    name: 'create_target',
+    description: 'Add a deployment target: the provider account and region a service deploys to. A service needs at least one before it can be deployed. Requires an org admin. list_providers returns account IDs and the regions each supports.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        serviceId: { type: 'string', description: 'Service ID.' },
+        providerAccountId: { type: 'string', description: 'Connected provider account ID.' },
+        region: { type: 'string', description: 'Provider region, e.g. "us-east-1" (AWS) or "iad1" (Vercel).' },
+        weight: { type: 'number', description: 'Share of traffic, 0-100 (default 100). Use 0 when adding to a service that already has targets.' },
+      },
+      required: ['serviceId', 'providerAccountId', 'region'],
+    },
+  },
+  {
     name: 'list_policies',
     description: 'List deployment and governance policies (deployment windows, required approvals, resource limits, etc.).',
     inputSchema: { type: 'object', properties: {}, required: [] },
