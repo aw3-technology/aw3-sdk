@@ -16,6 +16,7 @@ export const handlers: HandlerMap = {
       commitSha?: string;
       commitMessage?: string;
       branch?: string;
+      targetId?: string;
       strategy?: 'standard' | 'blue-green' | 'canary';
       canaryPercent?: number;
     };

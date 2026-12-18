@@ -160,7 +160,7 @@ If you're running AW3 on your own infrastructure, set `AW3_BASE_URL` to point at
 |------|-------------|
 | `list_deployments` | List recent deployments with status, commit SHA, and strategy |
 | `get_deployment` | Get full details and current status of a deployment |
-| `deploy_service` | Trigger a new deployment (standard, blue-green, or canary) |
+| `deploy_service` | Trigger a new deployment (standard, blue-green, or canary) from a branch or commit, to every target or one `targetId` |
 | `rollback_deployment` | Roll back to the last successful or a specific deployment |
 | `get_deployment_logs` | Fetch build and runtime logs for a deployment |
 
