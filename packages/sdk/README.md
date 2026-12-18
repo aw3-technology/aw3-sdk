@@ -462,6 +462,66 @@ for (const row of breakdown.rows) {
 
 ---
 
+## Falcyon Source Checks
+
+[Falcyon](https://falcyon.com) scores a repository's source code for security risk (0–100: 85+ `clear`, 65+ `review`, 40+ `risky`, below 40 `dangerous`). The checks are under `client.falcyon`.
+
+### `getServiceScore(serviceId)`
+
+The latest public score of the service's repository. Read-only — it never starts a scan.
+
+```typescript
+const score = await client.falcyon.getServiceScore('svc-abc123');
+
+if (score.status === 'scanned') console.log(score.score, score.verdict, score.reportUrl);
+else if (score.status === 'not_scanned') console.log('Scan it at', score.scanUrl);
+else console.log('Unavailable:', score.reason);
+```
+
+### `scanService(serviceId, options?)`
+
+Scans the repository now (member role) and waits up to ~20 s. Without `commitSha` the latest deployed commit is scanned, or the default branch.
+
+```typescript
+const scan = await client.falcyon.scanService('svc-abc123', { commitSha: 'a1b2c3d' });
+
+if (scan.status === 'done') {
+  console.log(scan.score, scan.verdict, scan.highestSeverity);
+  for (const f of scan.topFindings) console.log(`${f.severity}: ${f.title} (x${f.count})`);
+} else if (scan.code === 'still_running') {
+  // retry later
+} else {
+  console.log('Unavailable:', scan.reason);
+}
+```
+
+### `checkSbom(deploymentId)`
+
+Falcyon's saved scores for the npm and PyPI packages in a deployment's SBOM. Throws an `AW3Error` with status 503 when the integration is turned off.
+
+```typescript
+const sbom = await client.falcyon.checkSbom('dep-xyz789');
+console.log(`${sbom.flagged} risky/dangerous packages`);
+for (const p of sbom.results.filter((r) => r.scanned)) console.log(p.name, p.version, p.verdict);
+```
+
+### The `falcyon-score` policy constraint
+
+Block deploys whose commit Falcyon scores below a threshold by adding a `FalcyonScoreConstraint` to a policy's `constraints`:
+
+```typescript
+import type { FalcyonScoreConstraint } from '@aw3/sdk';
+
+const rule: FalcyonScoreConstraint = {
+  type: 'falcyon-score',
+  minScore: 65,          // 0–100, default 40
+  failOn: 'critical',    // 'critical' | 'high' | 'medium' | 'low' | 'never' (default)
+  onUnavailable: 'block' // or 'allow' — default 'block'
+};
+```
+
+---
+
 ## TypeScript Types
 
 All types are re-exported from the package root:
@@ -487,6 +547,10 @@ import type {
   Domain,
   DomainVerification,
   Environment,
+  FalcyonSbomCheck,
+  FalcyonScanResult,
+  FalcyonScoreConstraint,
+  FalcyonServiceScore,
   HealthCheck,
   HealthStatus,
   LogEntry,

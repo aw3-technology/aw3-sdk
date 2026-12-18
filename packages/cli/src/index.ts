@@ -38,6 +38,7 @@
  *     aw3 "show me the health of all services"
  */
 
+import { createRequire } from 'node:module';
 import { Command } from 'commander';
 import { registerDeploy }  from './commands/deploy.js';
 import { registerLogs }    from './commands/logs.js';
@@ -76,6 +77,9 @@ import { registerDrift }     from './commands/drift.js';
 import { registerFalcyon }   from './commands/falcyon.js';
 import { registerPreview }   from './commands/preview.js';
 import { buildClient } from './lib/client.js';
+
+// The installed package's own version (this printed a hard-coded 1.0.0).
+const CLI_VERSION = (createRequire(import.meta.url)('../package.json') as { version: string }).version;
 
 const KNOWN_COMMANDS = new Set([
   'deploy', 'logs', 'rollback', 'status', 'intent',
@@ -126,7 +130,7 @@ async function main() {
       'AW3 multi-cloud deployment control plane CLI\n\n' +
       'Plain-English deploys: aw3 intent "deploy main with blue-green" --service <serviceId>'
     )
-    .version('1.0.0')
+    .version(CLI_VERSION)
     .addHelpText('after', `
 Examples:
   $ aw3 login

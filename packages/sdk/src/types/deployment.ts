@@ -75,8 +75,10 @@ export interface DeployOptions {
   commitMessage?: string;
   strategy?: DeploymentStrategy;
   canaryPercent?: number;
-  /** Sent for forward compatibility; POST /deployments currently ignores it (deploys `commitSha`). */
+  /** Branch to build when no `commitSha` is given (default: the project's default branch). */
   branch?: string;
+  /** Deploy to only this one of the service's provider targets (default: every active target). */
+  targetId?: string;
   testCoveragePercent?: number;
   highestVulnerabilitySeverity?: 'critical' | 'high' | 'medium' | 'low' | 'none';
   /** Approved ApprovalRequest ID — required for production environments. */

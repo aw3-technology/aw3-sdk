@@ -103,6 +103,7 @@ export AW3_URL=https://app.aw3.host/api
 | `aw3 tokens` | Manage API tokens |
 | `aw3 audit` | View immutable audit log |
 | `aw3 drift` | Infrastructure drift detection |
+| `aw3 falcyon` | Falcyon source-code security checks |
 | `aw3 preview` | Manage preview environments |
 | `aw3 traffic` | Manage traffic routing |
 | `aw3 costs` | Analyze cloud spend |
@@ -156,7 +157,10 @@ Options:
   --service <id>          Service ID to deploy (required)
   --commit <sha>          Git commit SHA to associate with the deployment
   --message <msg>         Commit message for the audit trail
-  --branch <branch>       Override the auto-deploy branch
+  --branch <branch>       Branch to build when no --commit is given
+                          (default: the project's default branch)
+  --target <id>           Deploy to only this provider target
+                          (default: every active target)
   --strategy <strategy>   Deployment strategy: standard | blue-green | canary
                           (default: standard)
   --intent <text>         Natural language deployment intent (uses AI backend)
@@ -1346,6 +1350,42 @@ Reconcile every drifted/missing resource in a report back to the desired state (
 
 ```bash
 aw3 drift reconcile <reportId> [--json]
+```
+
+---
+
+### `aw3 falcyon`
+
+[Falcyon](https://falcyon.com) source-code security checks. Scores run 0–100: 85+ `clear`, 65+ `review`, 40+ `risky`, below 40 `dangerous`.
+
+#### `aw3 falcyon score`
+
+The latest score of a service's repository, with a link to the report — or a link to scan it. Never starts a scan.
+
+```bash
+aw3 falcyon score <serviceId> [--json]
+```
+
+#### `aw3 falcyon scan`
+
+Scan the repository now (member role) and wait up to 20 s. Without `--commit`, the latest deployed commit is scanned (or the default branch).
+
+```bash
+aw3 falcyon scan <serviceId> [--commit <sha>] [--json]
+```
+
+Exit codes, for CI gates: `0` clear/review, `1` risky/dangerous, `2` no result (Falcyon unavailable, the scan is still running, or the request failed).
+
+```bash
+aw3 falcyon scan "$SERVICE_ID" --commit "$GITHUB_SHA" || exit 1
+```
+
+#### `aw3 falcyon sbom`
+
+Falcyon's saved verdicts for the npm and PyPI packages in a deployment's SBOM.
+
+```bash
+aw3 falcyon sbom <deploymentId> [--json]
 ```
 
 ---

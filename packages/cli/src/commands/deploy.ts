@@ -14,7 +14,8 @@ export function registerDeploy(program: Command): void {
     .requiredOption('--service <serviceId>', 'Service ID to deploy')
     .option('--commit <sha>',    'Git commit SHA')
     .option('--message <msg>',   'Commit message')
-    .option('--branch <branch>', 'Branch label (the API deploys --commit, or the latest build when omitted)')
+    .option('--branch <branch>', 'Branch to build when no --commit is given (default: the project default branch)')
+    .option('--target <id>',     'Deploy to only this provider target (default: every active target)')
     .option('--strategy <s>',    'Deployment strategy: standard | blue-green | canary', 'standard')
     .option('--intent <text>',   'Natural language deployment intent (uses AI resolver)')
     .option('--token <token>',   'API token (overrides config/env)')
@@ -25,6 +26,7 @@ export function registerDeploy(program: Command): void {
       commit?: string;
       message?: string;
       branch?: string;
+      target?: string;
       strategy?: string;
       intent?: string;
       token?: string;
@@ -64,6 +66,7 @@ export function registerDeploy(program: Command): void {
             commitSha:     opts.commit,
             commitMessage: opts.message,
             branch:        opts.branch,
+            targetId:      opts.target,
             strategy:      opts.strategy as DeploymentStrategy,
           });
         }
